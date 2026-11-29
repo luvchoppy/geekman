@@ -1,71 +1,92 @@
-# forum-daily-digest
+# forum-daily-digest (v2 · TG 频道方案)
 
-四个论坛（NodeSeek / NodeLoc / LinuxDo / 1A2X）的公开新帖，自动抓取 → AI 筛选 → 只把高质量的推送到的 Telegram。
+从 Telegram 公开频道收集白嫖/优惠情报 → AI 初筛 → 回源补正文 → AI 终审 → 只把「今晚就能动手」的推送到的 Telegram。
 
-**全部跑在 GitHub 的服务器上**，你的电脑只需要用来上传一次代码，之后可以关掉。
-
----
-
-## 架构：两个 workflow，各干一件事
-
-```
-forum-collect（长驻抓取）          forum-review（增量审核）
-  每 30 分钟被 Worker 拉起             每 15 分钟 + 抓取结束触发
-  24 轮 × 10 分钟，403 就早退          读队列，只审"还没结论"的帖
-         ↓                                    ↓
-  写 queue-{date}.jsonl  ────────→  写 reviewed-{date}.jsonl
-                                    达标 ≥ 20 条才推送
-                                          ↓
-                                    写 sent-{date}.jsonl
-```
-
-**为什么拆开**：最早是单个 workflow 里抓完就审。实测 216 条送审要跑 36 分钟，
-这段时间整个 job 卡住不抓帖，等于白白丢掉 3 轮采集；而且审核一旦超时，
-抓取节奏也跟着乱。拆开之后两边互不阻塞，审核还能独立重试。
+**全部跑在 GitHub Actions 上**，没有 Cloudflare Worker，没有服务器，没有常驻进程。
 
 ---
 
-## 数据文件
+## 为什么从「直抓论坛」换成「读频道」
 
-四个 jsonl 各自只追加、互不覆盖，配合 `merge=union`，两个 workflow 并行也不会 git 撞车：
+v1 每天消耗 1570 分钟 Actions，其中 collect 占 1454 分钟（24 轮长驻、49 次运行全部被 cancel）；
+LinuxDo 长期 0 产出（403 挑战 + 429 限流），反代 Worker 实测 0 调用。
+
+v2 把抓取换成 `GET https://t.me/s/{channel}` 一个接口读多个频道的聚合结果：
+**反爬问题转移给频道主**，我们只读一个不需要认证、不会 403 的静态页。
+
+顺带得到两个结构性的好处：
+
+- 成本从 1454 分钟/天降到 200-300 分钟/天，详情请求从 900 次/天降到 20-30 次/天。
+- `t.me/s/` 给的是**历史消息**，还能用 `?before={msgId}` 继续往前翻。
+  GitHub 原生 cron 投递率不稳（v1 实测 3.5%），但漏跑几小时不会永久丢数据，下一次运行自动补回来。
+
+---
+
+## 架构：三个 workflow，各干一件事
+
+```
+tg-collect（每 10 分钟）                        tg-review（每 15 分钟 + 采集结束触发）
+  t.me/s/{channel} 轮询（可 ?before= 回溯）        读 queue，只审"还没结论"的帖
+  按 channel:msgId + 目标URL 去重                  终审：prompts/review.md，MIN_SCORE=8
+        ↓ 写 tg-raw-{date}.jsonl                 达标（keep 且 score ≥ MIN_SCORE）
+  【第一段】AI 标题初筛（无正文，高召回）           攒够 PUSH_THRESHOLD 条才推送
+        ↓ keep                                        ↓
+  【第二段】按域名回源补正文 + 热评                写 sent-{date}.jsonl
+        ↓ 写 queue-{date}.jsonl
+                                                    daily-ranking（每天 20:00 北京）
+                                                     从当天已推送的里再挑 10 条「最值得薅」
+```
+
+**为什么初筛和终审分两段**：频道消息只有标题。先花极低成本按标题判断「值不值得回源」，
+把回源量压到 20-30 次/天，再在一个已经有正文和评论的池子里做严格终审。
+初筛刻意放宽（拿不准就 keep），精度由终审负责——漏一条真羊毛的代价远大于多回源一条。
+
+---
+
+## 频道清单
+
+| 频道 | 名称 | 订阅 | 日更 | 定位 | 默认 |
+|---|---|---|---|---|---|
+| `baipiaotg` | 白嫖推送 | 7.4K | ~169 | **主力**：ns / nodeloc / linux.do 羊毛帖 + 原帖链接 | ✅ |
+| `wzxylh` | 网络技术文章分享 | 10.9K | ~1 | 精品低频：AI 额度、中转站 | ✅ |
+| `zrj96` | zrj766的频道 | 17.9K | ~36 | 黑五优惠 + 开源工具 + VPS 测评 | ✅ |
+| `nodeseekc` | NodeSeek官方频道 | 42.1K | ~3130 | 全站新帖标题流，直接送审会淹没信号（169 vs 3130） | ❌ |
+| `geekshare` | 极客分享 | 65.9K | ~1 | 开源工具为主，信号太少 | ❌ |
+
+开关都在 `config/sources.json`，改 `enabled` 即可，不用改代码。
+`v2ex` / `1a2x` 两个直抓适配器也留在里面、默认关闭：想回到混合架构就打开。
+
+---
+
+## 回源能力（关键限制）
+
+频道消息往往只有标题，正文和评论要回原帖补：
+
+| 来源站 | 正文 | 评论 | 实现 |
+|---|---|---|---|
+| NodeSeek | ✅ | ✅ | `curl_cffi`（`scripts/fetch-nodeseek.py`）+ `.post-content` |
+| NodeLoc | ✅ | ✅ | Discourse `/t/{id}.json` 的 `post_stream.posts` |
+| LinuxDo | ❌ | ❌ | 403 挑战 + 429 限流，四种办法（直连/RSS/jina/curl_cffi）全试过 |
+
+LinuxDo 的补救：它出现在 `baipiaotg` 里说明频道主已人工筛过一轮，且羊毛帖标题通常写得直白，
+纯标题可判八九成。代码里是**优雅降级**：只用标题，不报错、不重试、不拖慢其它源。
+
+---
+
+## 数据文件（jsonl，不上数据库）
+
+全部只追加、互不覆盖，配合 `.gitattributes` 的 `merge=union`，两个 workflow 并行也不会 git 撞车：
 
 | 文件 | 谁写 | 作用 |
-| --- | --- | --- |
-| `data/queue-{date}.jsonl` | collect | 抓到的帖子，一天一个文件 |
+|---|---|---|
+| `data/tg-raw-{date}.jsonl` | collect | 频道原文（去重后），审计用 |
+| `data/queue-{date}.jsonl` | collect | 初筛通过 + 已回源的待审帖 |
 | `data/reviewed-{date}.jsonl` | review | 每条帖子的 AI 结论（keep / score / why） |
-| `data/sent-{date}.jsonl` | review | 已经推送过的 key，防止重复发 |
-| `data/review-failures-{date}.jsonl` | review | 审核失败的帖子 + 具体原因，供下次重试和排查 |
+| `data/sent-{date}.jsonl` | review | 已推送的 key，防重复发 |
+| `data/review-failures-{date}.jsonl` | review | 审核失败原因 + 尝试次数 |
+| `data/ranking/{date}.md` | rank | 每日排行榜正文 |
 
-**一条帖子只要没拿到审核结论，就会在下一次 review 里被重新送审**——
-这是"一条不落"的保证。失败最多重试 `MAX_REVIEW_ATTEMPTS` 次，之后标记放弃并留日志。
-
----
-
-## 抓取端（forum-collect）
-
-- 一次 job 内跑 24 轮，每轮间隔 10 分钟；Worker 每 30 分钟 dispatch 一次，前后自然接续。
-- 第 1 轮翻 8 页、详情额度 900：把上一个 run 因限流中断、以及换 IP 空窗期漏掉的帖子补回来。
-- 后续轮翻 4 页，只抓这个 job 内还没抓过详情的帖（`/tmp` 记录 id），请求量降到 1/3。
-- 连续 2 轮 NodeSeek 全站 403 → 判定 IP 被限流，**立刻收工**，交给下一次换新 IP。
-- 被限流的轮次不会把 RSS 裸标题灌进队列，避免污染正文覆盖率。
-
-## 审核端（forum-review）
-
-- 每次运行：读队列 → 跳过已有结论的 → 只把剩下的送 AI → 结论落盘。
-- 批次 10 条、**3 路并发**，实测 100 条约 3 分钟审完。
-- 达标（`keep=true` 且 `score >= MIN_SCORE`）攒够 `PUSH_THRESHOLD` 条才推送，不足就留着。
-- 审核失败的**不写结论**，只写失败日志，下次自动重试。
-
----
-
-## 四个论坛各自怎么抓（全部实测过）
-
-| 站点 | 抓取方式 | 说明 |
-| --- | --- | --- |
-| **NodeSeek** | `curl_cffi` 模拟 Chrome 指纹 | 列表翻页 + 详情页取正文。官方 RSS 一次只给最近 20 条（约 10 分钟），只能当兜底 |
-| **NodeLoc** | `GET /latest.json` | Discourse 自带的机器可读接口，一次 30 条 |
-| **LinuxDo** | `GET /latest.json` | 同上，同一个论坛程序 |
-| **1A2X** | `GET /rss.xml` | Flarum 论坛，JSON API 关闭（404），RSS 的 `description` 带正文摘要 |
+v1 用 4 类 jsonl / 14.7 MB 撑了 8 天，证明 jsonl 完全够用。超过 `DATA_RETAIN_DAYS`（默认 7 天）的文件自动清理。
 
 ---
 
@@ -76,83 +97,91 @@ forum-collect（长驻抓取）          forum-review（增量审核）
    给 bot 发条消息后打开 `https://api.telegram.org/bot<TOKEN>/getUpdates` 找 `chat.id`。
 3. **存 Secret**：Settings → Secrets and variables → Actions → New repository secret
    - `TG_BOT_TOKEN`：Bot token
-   - `LLM_API_KEY`：AI 审核的 API key
-   - `PROXY_TOKEN`：Cloudflare 反代 Worker 的 token（可选）
-4. **配 Variables**：同页面的 Variables 标签
+   - `LLM_API_KEY`：AI 初筛与终审的 API key
+4. **配 Variables**（同页面的 Variables 标签，全都有默认值）
    - `TG_CHAT_ID`：你的 chat id
-   - `REVIEW_BASE_URL`：审核服务地址，例如 `https://note3-prev-api.askdiandian.com/v1`
-   - `REVIEW_MODEL`：模型名，例如 `dots3-note-prev`
-5. **手动试跑**：Actions → `forum-review` → Run workflow → mode 选 `dry-run`，只打印不发送。
-6. **部署调度 Worker**（见 `worker/README.md`），否则只能靠 GitHub 那个 3.5% 投递率的原生 cron。
+   - `REVIEW_BASE_URL` / `REVIEW_MODEL`：OpenAI 兼容的审核服务
+5. **手动试跑**：Actions → `tg-collect` → Run workflow（`lookback_hours` 填 `48` 会一次补两天的量）。
+6. 不用再部署任何 Worker。**全流程无 Cloudflare 依赖**。
+
+本地跑（需要 Node 20+，回源还需要 Python + `pip install curl_cffi beautifulsoup4 lxml`）：
+
+```bash
+cp .env.example .env      # 填 REVIEW_BASE_URL / REVIEW_API_KEY
+SCREEN_MODE=off node src/collect.mjs   # 不调 AI，全部回源入队，只看抓取是否正常
+node scripts/probe-tg.mjs              # 频道解析体检
+node src/probe.mjs                     # 各适配器体检
+node src/reviewer.mjs                  # 终审（DRY_RUN=1 只打印不发）
+```
 
 ---
 
 ## 参数（Settings → Variables）
 
 | 变量 | 默认 | 作用 |
-| --- | --- | --- |
-| `MIN_SCORE` | 6 | 多少分才算出达标，低于这个数不推 |
-| `PUSH_THRESHOLD` | 20 | 攒够多少条达标帖才发一次 |
-| `MAX_PER_SOURCE` | 0（不限） | 单次推送里单个站点最多几条 |
-| `MAX_REVIEW_ATTEMPTS` | 3 | 同一条最多重试几次，超了就放弃 |
-| `REVIEW_BATCH_SIZE` | 10 | 每次送 AI 几条 |
-| `REVIEW_CONCURRENCY` | 3 | 并发几个批次 |
-| `REVIEW_MAX_TOKENS` | 8000 | 单次回复 token 上限（带思维链的模型必须给足） |
-| `NODESEEK_PAGES` | 4 | NodeSeek 列表翻页数，约 30 条/页 |
-| `NODESEEK_DETAIL` | 200 | 每轮抓多少条详情正文 |
-| `MAX_CANDIDATES` | 20000 | 单次运行最多送审多少条 |
-| `INTEREST_PROFILE` | 内置 | 一句话告诉 AI 你想看什么 |
-| `PROXY_PREFIX` | 空 | Cloudflare 反代地址，抓 NodeSeek 用 |
-
----
-
-## NodeSeek 怎么抓（踩坑记录，别再重复试）
-
-NodeSeek 只在 **TLS 指纹正确**时才放行。下面每条都是实测结果：
-
-| 方式 | 列表页 | 帖子正文 | 结论 |
-| --- | --- | --- | --- |
-| Actions 直连（Node fetch） | 403 Just a moment | 403 | TLS 指纹是 undici，被判机器人 |
-| 直连 + 全套浏览器请求头 | 403 | 403 | 判的是 TLS 不是头 |
-| Cloudflare Worker 转发 | 「ipv6已关闭」提示页 | 同 | Worker 出口是 IPv6，被源站按协议版本拒 |
-| Playwright 真浏览器 | ✅ 6.8 秒过挑战 | ❌ 等 45 秒仍「请稍候…」 | 详情页有独立更强的防护 |
-| RSS | ✅ 20 条标题 | 无正文 | 能用但覆盖窄 |
-| **curl_cffi（impersonate=chrome）** | ✅ 翻页正常 | ✅ **拿得到 .post-content** | 当前生产方案 |
-
-关键点：
-- 必须 `impersonate="chrome"`，`chrome131` 反而 403（指纹太新不在白名单），`safari` 也能用。
-- **单 IP 连续跑约 8 轮、2 小时后会整站 403**，换 run = 换 IP 就恢复。这是当前架构每 2 小时换一次的原因。
-- 详情页 404 是帖子已被删，不是抓取失败，直接剔除不计入覆盖率。
+|---|---|---|
+| `MIN_SCORE` | 8 | 终审多少分才达标 |
+| `PUSH_THRESHOLD` | 5 | 攒够多少条达标帖才发一次 |
+| `SCREEN_BATCH_SIZE` | 20 | 初筛每次送 AI 几条 |
+| `SCREEN_CONCURRENCY` | 2 | 初筛并发批次 |
+| `SCREEN_MIN_SCORE` | 0（关） | 初筛分数的硬门槛，0 表示只信模型的 keep |
+| `SCREEN_FALLBACK_MAX` | 40 | 初筛整体不可用时，最多放行多少条给终审 |
+| `TG_MAX_PAGES` | 4 | 每个频道最多回溯几页（一页 20 条） |
+| `TG_LOOKBACK_HOURS` | 24 | 回溯窗口，补历史时调大 |
+| `MAX_QUEUE_PER_RUN` | 60 | 单轮最多回源入队多少条 |
+| `MAX_PER_SOURCE` | 0（不限） | 单次推送里单个频道最多几条 |
+| `MAX_REVIEW_ATTEMPTS` | 3 | 同一条终审最多重试几次 |
+| `REVIEW_BATCH_SIZE` | 10 | 终审每次送 AI 几条 |
+| `REVIEW_CONCURRENCY` | 3 | 终审并发批次 |
+| `REVIEW_MAX_TOKENS` | 16000 | 单次回复 token 上限（带思维链的模型必须给足） |
+| `DATA_RETAIN_DAYS` | 7 | 数据文件保留天数 |
 
 ---
 
 ## 目录
 
 ```
-.github/workflows/digest.yml  forum-collect：长驻抓取入队（文件名历史遗留，内容是抓取）
-.github/workflows/review.yml  forum-review：增量审核 + 达标推送
-scripts/loop.mjs             抓取循环：24 轮、403 早退、按轮调整翻页深度
-scripts/fetch-nodeseek.py    NodeSeek 抓取器（curl_cffi）
-src/collect.mjs              抓取 -> 去重 -> 追加进当天队列
-src/reviewer.mjs             增量审核 + 攒够阈值推送
-src/review.mjs               AI 调用：多供应商、批处理、并发、三次重试、脏 JSON 容错
-src/notify.mjs               Telegram 分片发送与 429 退避
-src/state.mjs                已抓帖子的指纹（jsonl，防重复入队）
-src/sources/                 各站点抓取实现
-config/sources.json          站点开关、页数、接口地址
-prompts/review.md            审核提示词（广告/抽奖/水贴过滤规则都在这）
-worker/nodeseek-proxy.js     Cloudflare 反代
-worker/github-cron.js        外部调度器：每 30 分钟拉一次抓取
+.github/workflows/digest.yml    tg-collect：抓频道 → 初筛 → 回源 → 入队（文件名沿用 v1）
+.github/workflows/review.yml    tg-review：增量终审 + 达标推送 + 到点触发排行榜
+.github/workflows/rank.yml      daily-ranking：每日排行榜
+.github/workflows/probe-tg.yml  频道解析体检（手动）
+.github/workflows/probe-site.yml 任意 URL 探测（手动）
+src/sources/tg.mjs              t.me/s/{channel} 解析 + ?before= 回溯分页
+src/screen.mjs                  第一段：标题初筛
+src/backfill.mjs                第二段：按域名回源（NodeSeek / NodeLoc / LinuxDo 降级）
+src/collect.mjs                 采集编排：去重 → 原文落盘 → 初筛 → 回源 → 入队
+src/reviewer.mjs                第三段：增量终审 + 攒够阈值推送
+src/review.mjs                  终审 AI 调用：批处理、并发、重试、脏 JSON 容错
+src/rank.mjs                    每日排行榜
+src/notify.mjs                  Telegram 分片发送与 429 退避
+src/state.mjs                   已处理消息的指纹（jsonl，防重复入队）
+src/lib/llm.mjs                 模型供应商客户端（初筛与终审共用）
+src/lib/http.mjs                带重试/超时的 fetch
+src/sources/discourse.mjs       NodeLoc 回源通道（+ 可选的 Discourse 列表适配器）
+scripts/fetch-nodeseek.py       NodeSeek 正文回源（curl_cffi，读 stdin 的 URL 数组）
+scripts/probe-tg.mjs            频道解析体检
+config/sources.json             频道开关、回溯页数、可选直抓源
+prompts/screen.md               初筛提示词（高召回）
+prompts/review.md               终审提示词（精度优先，广告/交易/水贴规则都在这里）
+docs/plan-v2.md                 v2 设计文档
 ```
 
 ---
 
 ## 常见问题
 
-**推送太频繁 / 太少**：调 `PUSH_THRESHOLD`（默认 20）。调大 → 更少更精，调小 → 更快更碎。
+**今天一条都没抓到**：先跑 `probe-tg`。打印 0 条 = 预览页 DOM 变了，改 `src/sources/tg.mjs` 的
+`MESSAGE_SPLIT` 和几个选择器；打印有数据但没入队 = 初筛把它判成非羊毛（看 `data/tg-raw-{date}.jsonl`）。
 
-**想看审核为什么失败**：翻 `data/review-failures-{date}.jsonl`，每条都带 `reason` 和尝试次数。
+**初筛/终审全失败**：`data/review-failures-{date}.jsonl` 里有每次失败的原因。
+初筛不可用会走 `SCREEN_FALLBACK_MAX` 兜底，不会静默丢消息。
 
-**NodeSeek 整站 403**：这是 IP 被限流，等下一个 run 换 IP 就好。持续不恢复就检查 `PROXY_PREFIX` 那个 Worker 还在不在。
+**推送太频繁 / 太少**：调 `MIN_SCORE`（默认 8）和 `PUSH_THRESHOLD`（默认 5）。
 
-**论坛改版**：`npm run probe` 会打印每个站真实拿到的第一条帖，接口变了最快能看出来，改 `config/sources.json` 里对应地址即可。
+**NodeSeek 正文抓不到**：runner IP 被 Cloudflare 限流。回源失败不阻塞流程，
+那批消息降级成「只有标题」进终审；下一次运行换 IP 就好了。
+
+**NodeLoc 回源 429**：Discourse 对小站有速率限制，`backfill.mjs` 里每条之间留了 800ms。
+
+**想加频道**：`config/sources.json` 里加一条 `{"id": "频道名", "adapter": "tg", "enabled": true}`，
+`id` 就是 `t.me/s/` 后面的那串。先跑 `node scripts/probe-tg.mjs 频道名` 确认能解析。

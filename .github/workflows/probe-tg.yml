@@ -1,0 +1,25 @@
+name: probe-tg
+
+# 临时工具：在 runner 上跑一次 TG 频道解析，确认 t.me/s/ 的 DOM 结构还有效。
+# 频道改版、或怀疑"今天怎么一条都没抓到"时手动点一下。
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: '频道名（留空跑 config 里所有启用的频道）'
+        required: false
+        default: ''
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: 解析频道
+        run: node scripts/probe-tg.mjs ${{ inputs.channel }}

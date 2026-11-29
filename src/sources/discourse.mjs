@@ -2,17 +2,26 @@ import { requestJson } from '../lib/http.mjs';
 import { excerpt, pick, toISO, tagList } from '../lib/parse.mjs';
 
 /**
- * Discourse 站点适配器（nodeloc / linux.do）。
+ * Discourse 站点适配器（NodeLoc / LinuxDo 都是这套程序）。
  * 列表：GET {base}/latest.json -> topic_list.topics[]
  * 详情：GET {base}/t/{id}.json  -> post_stream.posts[]（第 1 条是楼主，其余是回复，带 like_count）
+ *
+ * v2 里列表模式基本不再用（列表由 TG 频道提供），但详情模式是 NodeLoc 的回源通道，
+ * 所以这个文件保留，只是多了 fetchDiscourseTopic() 供 backfill.mjs 直接按 id 取正文。
  */
 
 const MAX_REPLIES = 5;
 
-async function fetchDetail(baseUrl, topicId) {
-  const data = await requestJson(`${baseUrl}/t/${topicId}.json`, { timeout: 20000, retries: 1 });
+/**
+ * 按 topic id 取一个帖子的正文 + 高赞回复。
+ * 失败抛错，调用方负责降级成"只有标题"。
+ */
+export async function fetchDiscourseTopic(baseUrl, topicId) {
+  const base = String(baseUrl).replace(/\/$/, '');
+  const data = await requestJson(`${base}/t/${topicId}.json`, { timeout: 20000, retries: 1 });
   const posts = data?.post_stream?.posts ?? [];
-  if (!posts.length) return { replies: [], opLikes: 0 };
+  if (!posts.length) return { text: '', replies: [], opLikes: 0, views: 0 };
+
   const replies = posts
     .slice(1)
     .filter((p) => p.cooked && String(p.cooked).trim())
@@ -23,7 +32,14 @@ async function fetchDetail(baseUrl, topicId) {
     }))
     .sort((a, b) => b.likes - a.likes)
     .slice(0, MAX_REPLIES);
-  return { replies, opLikes: Number(posts[0]?.like_count ?? 0) };
+
+  return {
+    text: excerpt(posts[0]?.cooked ?? '', 1500),
+    replies,
+    opLikes: Number(posts[0]?.like_count ?? 0),
+    views: Number(data?.views ?? 0),
+    title: data?.title,
+  };
 }
 
 export async function fetchDiscourse(source, ctx) {
@@ -48,7 +64,7 @@ export async function fetchDiscourse(source, ctx) {
       if (source.fetchDetail && detailUsed < detailLimit) {
         detailUsed += 1;
         try {
-          const detail = await fetchDetail(source.baseUrl, t.id);
+          const detail = await fetchDiscourseTopic(source.baseUrl, t.id);
           if (detail.replies.length) replies = detail.replies;
           if (detail.opLikes) opLikes = detail.opLikes;
         } catch {

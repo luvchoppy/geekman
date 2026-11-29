@@ -1,93 +1,214 @@
 /**
- * 阶段一：收集（每 10 分钟一次）。
- * 只做搬运：抓新帖 -> 去重 -> 追加进当天队列。不打分、不推送。
- * 每 10 分钟是为了追上 NodeSeek 的 RSS：它一次只给最新 20 条，实测只覆盖约 10 分钟。
+ * 阶段一：采集 + 初筛 + 回源（v2，TG 频道方案）。
+ *
+ * 流水线（对应 docs/plan-v2.md 第四节）：
+ *   t.me/s/{channel} 轮询
+ *        ↓ 解析 channel / msgId / title / url / publishedAt
+ *   按 channel:msgId 去重（另外按目标 URL 去重，同一条羊毛会被多个频道转发）
+ *        ↓ 写 data/tg-raw-{date}.jsonl（频道原文，审计用）
+ *   【第一段】AI 标题初筛（无正文，成本极低）
+ *        ↓ keep
+ *   【第二段】按域名回源补正文：NodeSeek → curl_cffi，NodeLoc → Discourse JSON，LinuxDo → 只留标题
+ *        ↓ 写 data/queue-{date}.jsonl
+ *   终审由独立的 forum-review workflow 负责（prompts/review.md + MIN_SCORE）
+ *
+ * 和 v1 的区别：不再有常驻循环、不再有反向代理、不再有每轮 900 次详情请求。
+ * 单次运行只做一轮，靠 GitHub 原生 cron 每 10 分钟拉起；漏跑几小时也能靠
+ * t.me 的历史消息（?before= 回溯）补回来，数据不会因为调度失败而永久丢失。
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getAdapter } from './sources/index.mjs';
-import { loadState, pruneState, markSeen, saveState, postKey } from './state.mjs';
+import { screenItems } from './screen.mjs';
+import { backfillItems } from './backfill.mjs';
+import { loadState, postKey, pruneState, saveState } from './state.mjs';
+import { sleep } from './lib/http.mjs';
 
 const root = process.cwd();
 const config = JSON.parse(fs.readFileSync(path.join(root, 'config/sources.json'), 'utf8'));
-
-const windowMinutes = Number(process.env.COLLECT_WINDOW_MINUTES ?? 20);
 const dataDir = path.join(root, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 
-// 北京时间切天
-const dayKey = (d = new Date()) => new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
-const queueFile = path.join(dataDir, `queue-${dayKey()}.jsonl`);
-
-const now = Date.now();
-const windowStart = now - windowMinutes * 60_000;
-const withinWindow = (iso) => {
-  if (!iso) return true;
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? true : t >= windowStart;
+const cfg = {
+  screenMode: process.env.SCREEN_MODE ?? 'ai',          // ai | off
+  screenMinScore: Number(process.env.SCREEN_MIN_SCORE ?? 0),
+  maxQueuePerRun: Number(process.env.MAX_QUEUE_PER_RUN ?? 60),
+  fallbackMax: Number(process.env.SCREEN_FALLBACK_MAX ?? 40),
+  maxPages: Number(process.env.TG_MAX_PAGES ?? 4),
+  lookbackHours: Number(process.env.TG_LOOKBACK_HOURS ?? 24),
 };
 
 const log = (...a) => console.log(...a);
-const state = pruneState(loadState(), now);
-const active = config.sources.filter((s) => s.enabled);
-const errors = [];
-const collected = [];
+// 北京时间切天，和排行榜保持一致
+const dayKey = (d = new Date()) => new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+const date = dayKey();
+const now = Date.now();
 
-await Promise.all(active.map(async (source) => {
-  const t0 = Date.now();
+const rawFile = path.join(dataDir, `tg-raw-${date}.jsonl`);
+const queueFile = path.join(dataDir, `queue-${date}.jsonl`);
+
+const appendJsonl = (file, rows) => {
+  if (!rows.length) return;
+  fs.appendFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+};
+
+/** 同一条羊毛会被多个频道转发，按目标 URL 也去一次重 */
+function urlKeyOf(url) {
   try {
-    const items = await getAdapter(source.adapter)(source, { withinWindow, needDetail: true });
-    let added = 0;
-    for (const item of items) {
-      const key = postKey(item);
-      if (state.seen[key]) continue;
-      state.seen[key] = now;
-      collected.push(item);
-      added += 1;
-    }
-    log(`  ${source.name}: 抓到 ${items.length} 条，新增 ${added} 条  ${Date.now() - t0}ms`);
-  } catch (err) {
-    log(`  ${source.name}: 失败 - ${err.message}`);
-    errors.push({ source: source.name, error: err.message.slice(0, 160) });
+    const u = new URL(url);
+    const norm = `${u.hostname.toLowerCase().replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}`;
+    return createHash('sha1').update(`url:${norm}`).digest('hex').slice(0, 16);
+  } catch {
+    return undefined;
   }
-}));
-
-if (collected.length) {
-  fs.appendFileSync(queueFile, collected.map((i) => JSON.stringify({
-    sourceId: i.sourceId,
-    sourceName: i.sourceName,
-    id: i.id,
-    title: i.title,
-    url: i.url,
-    author: i.author,
-    createdAt: i.createdAt,
-    category: i.category,
-    stats: i.stats,
-    // 正文放宽到 1500：提示词要靠正文判断信息量，切太短会误杀长文帖
-    text: (i.text ?? '').slice(0, 1500),
-    // 正文配图（目前只有 NodeSeek 提供）：纯图帖靠这个交给多模态审核
-    ...(Array.isArray(i.images) && i.images.length ? { images: i.images.slice(0, 2) } : {}),
-    // 热门评论：提示词第三步明确要用评论校正，之前一直没写进队列，等于白写了
-    ...(Array.isArray(i.replies) && i.replies.length ? { replies: i.replies.slice(0, 5) } : {}),
-  })).join('\n') + '\n');
 }
 
+const state = pruneState(loadState(), now);
+const active = config.sources.filter((s) => s.enabled && s.adapter === 'tg');
+if (!active.length) {
+  log('没有启用的 TG 频道，config/sources.json 里 enabled 全是 false');
+  process.exit(0);
+}
+
+const errors = [];
+const candidates = [];
+const stats = [];
+
+// ---------- 抓频道 ----------
+for (const source of active) {
+  const t0 = Date.now();
+  try {
+    const res = await getAdapter(source.adapter)(source, {
+      maxPages: cfg.maxPages,
+      lookbackHours: cfg.lookbackHours,
+    });
+    // 频道标题可能配置里写错，以页面上的为准
+    source.name = res.title || source.name;
+
+    let fresh = 0;
+    for (const item of res.items) {
+      const key = postKey(item);
+      const urlKey = urlKeyOf(item.url);
+      if (state.seen[key]) continue;
+      if (urlKey && state.seen[urlKey]) continue;
+      // 同一轮内多个频道发同一条也要挡住
+      if (candidates.some((c) => c._key === key || (urlKey && c._urlKey === urlKey))) continue;
+      candidates.push({ ...item, _key: key, _urlKey: urlKey });
+      fresh += 1;
+    }
+    stats.push({ channel: source.id, name: source.name, total: res.items.length, fresh, pages: res.stats?.pages });
+    log(`  ${source.id}: 抓到 ${res.items.length} 条（回溯 ${res.stats?.pages} 页），新增 ${fresh} 条  ${Date.now() - t0}ms`);
+  } catch (err) {
+    log(`  ${source.id}: 失败 - ${err.message.slice(0, 160)}`);
+    errors.push({ source: source.id, error: err.message.slice(0, 160) });
+  }
+  if (active.indexOf(source) < active.length - 1) await sleep(1500);
+}
+
+log(`本轮新消息 ${candidates.length} 条`);
+
+// ---------- 原文落盘（去重后） ----------
+appendJsonl(rawFile, candidates.map((c) => ({
+  key: c._key,
+  channel: c.sourceId,
+  channelName: c.sourceName,
+  msgId: c.id,
+  title: c.title,
+  url: c.url,
+  permalink: c.permalink,
+  createdAt: c.createdAt,
+  summary: c.summary,
+  at: now,
+})));
+
+// ---------- 第一段：AI 标题初筛 ----------
+let kept = [];
+if (candidates.length) {
+  if (cfg.screenMode === 'off') {
+    kept = candidates.slice(0, cfg.maxQueuePerRun);
+    log(`初筛已关闭（SCREEN_MODE=off），直接回源 ${kept.length} 条`);
+  } else {
+    const template = fs.readFileSync(path.join(root, 'prompts/screen.md'), 'utf8');
+    const verdicts = await screenItems(candidates, { template, log });
+    const fallback = [];
+    candidates.forEach((c, i) => {
+      const v = verdicts.get(i) ?? { keep: true, score: 0, why: '无初筛结论', error: true };
+      c.screen = v;
+      if (!v.keep) return;
+      if (cfg.screenMinScore > 0 && (v.score ?? 0) < cfg.screenMinScore) return;
+      (v.error ? fallback : kept).push(c);
+    });
+    // 初筛不可用时不能把消息静默丢掉（state 会记住它们），宁可多回源让终审去筛
+    if (fallback.length) {
+      const take = fallback.slice(0, cfg.fallbackMax);
+      log(`初筛不可用 ${fallback.length} 条，回源兜底取前 ${take.length} 条`);
+      kept = kept.concat(take);
+    }
+    log(`初筛通过 ${kept.length}/${candidates.length} 条`);
+  }
+}
+
+// ---------- 第二段：回源 ----------
+if (kept.length) {
+  const capped = kept.slice(0, cfg.maxQueuePerRun);
+  if (capped.length < kept.length) log(`超过单轮上限 ${cfg.maxQueuePerRun}，本轮只回源前 ${capped.length} 条`);
+  await backfillItems(capped, { log });
+
+  appendJsonl(queueFile, capped.map((c) => ({
+    key: c._key,
+    sourceId: c.sourceId,
+    sourceName: c.sourceName,
+    channel: c.channel,
+    id: c.id,
+    title: c.title,
+    url: c.url,
+    permalink: c.permalink,
+    origin: c.origin,
+    originKind: c.originKind,
+    createdAt: c.createdAt,
+    stats: c.stats,
+    screen: c.screen ? { score: c.screen.score, why: c.screen.why } : undefined,
+    backfill: c.backfill ?? 'skipped',
+    // 正文放宽到 1500：提示词要靠正文判断信息量，切太短会误杀长文帖
+    text: (c.text ?? '').slice(0, 1500),
+    ...(Array.isArray(c.images) && c.images.length ? { images: c.images.slice(0, 2) } : {}),
+    ...(Array.isArray(c.replies) && c.replies.length ? { replies: c.replies.slice(0, 5) } : {}),
+    at: now,
+  })));
+
+  const byKind = new Map();
+  for (const c of capped) byKind.set(c.originKind ?? 'other', (byKind.get(c.originKind ?? 'other') ?? 0) + 1);
+  log(`入队 ${capped.length} 条（${[...byKind].map(([k, v]) => `${k}:${v}`).join(' / ')}）`);
+}
+
+// ---------- 记住已处理，避免下一轮重复初筛 ----------
+// 注意：写队列成功之后才落状态。中途崩溃只会导致下一轮重复处理（reviewer 的 Map 天然去重），
+// 反过来先落状态再写队列，崩溃就会永久丢掉这批消息。
+for (const c of candidates) {
+  state.seen[c._key] = now;
+  if (c._urlKey) state.seen[c._urlKey] = now;
+}
 saveState(state);
 
-const total = fs.existsSync(queueFile)
+const queueTotal = fs.existsSync(queueFile)
   ? fs.readFileSync(queueFile, 'utf8').split('\n').filter(Boolean).length
   : 0;
-log(`本轮新增 ${collected.length} 条，当天队列累计 ${total} 条`);
+log(`当天队列累计 ${queueTotal} 条`);
 
-fs.writeFileSync(path.join(dataDir, 'last-errors.json'), JSON.stringify(errors));
+fs.writeFileSync(path.join(dataDir, 'last-errors.json'), JSON.stringify({ at: now, errors, stats }));
 
-// 清理 3 天前的队列，避免仓库膨胀
-for (const f of fs.readdirSync(dataDir)) {
-  const m = f.match(/^queue-(\d{4}-\d{2}-\d{2})\.jsonl$/);
-  if (!m) continue;
-  if ((now - Date.parse(m[1])) > 3 * 86400_000) {
-    try { fs.unlinkSync(path.join(dataDir, f)); } catch { /* 忽略 */ }
-  }
+const summary = process.env.GITHUB_STEP_SUMMARY;
+if (summary) {
+  try {
+    fs.appendFileSync(summary, [
+      '## TG 采集', '',
+      `- 新消息：${candidates.length}，初筛通过：${kept.length}`,
+      `- 入队：${(kept.length ? Math.min(kept.length, cfg.maxQueuePerRun) : 0)}，当天队列累计：${queueTotal}`,
+      ...stats.map((s) => `- ${s.channel}：${s.total} 条 / 新增 ${s.fresh} / ${s.pages} 页`),
+      ...errors.map((e) => `- ⚠️ ${e.source}：${e.error}`),
+    ].join('\n') + '\n');
+  } catch { /* 本地无 */ }
 }
 
 if (errors.length === active.length) process.exitCode = 1;

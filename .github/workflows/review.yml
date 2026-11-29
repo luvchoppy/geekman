@@ -1,16 +1,16 @@
-name: forum-review
+name: tg-review
 
-# 只负责审核：每次运行把 queue 里"还没有审核结论"的帖子送 AI，
+# 只负责终审：每次运行把 queue 里"还没有审核结论"的帖子送 AI，
 # 结论落到 data/reviewed-*.jsonl，攒够 PUSH_THRESHOLD 条达标帖才推送。
-# 和 forum-collect 完全解耦，可以并行跑，谁都不会阻塞谁。
+# 和 tg-collect 完全解耦，可以并行跑，谁都不会阻塞谁。
 
 on:
   schedule:
-    # 兜底轮询：即使抓取 workflow 没触发，也能每 15 分钟看一眼队列
+    # 兜底轮询：即使采集 workflow 没触发，也能每 15 分钟看一眼队列
     - cron: '*/15 * * * *'
   workflow_run:
-    # 抓取 workflow 一结束就立刻审核一次
-    workflows: ["forum-collect"]
+    # 采集一结束就立刻审核一次
+    workflows: ["tg-collect"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -24,15 +24,15 @@ permissions:
   contents: write
 
 concurrency:
-  group: forum-review
-  # 改 true：Worker 的定时派发和 collect 结束的 workflow_run 会各拉起一次，
-  # 后启动的那个如果读到的是旧 sent 快照，会把同一批再推一遍（实测一天重复 75 条）。
+  group: tg-review
+  # true：workflow_run 和 cron 会各拉起一次，后启动的那个如果读到旧 sent 快照，
+  # 会把同一批再推一遍（v1 实测一天重复 75 条）
   cancel-in-progress: true
 
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,11 +59,12 @@ jobs:
           REVIEW_BATCH_SIZE: ${{ vars.REVIEW_BATCH_SIZE || '10' }}
           REVIEW_CONCURRENCY: ${{ vars.REVIEW_CONCURRENCY || '3' }}
           REVIEW_MAX_TOKENS: ${{ vars.REVIEW_MAX_TOKENS || '16000' }}
-          MIN_SCORE: ${{ vars.MIN_SCORE || '6' }}
-          PUSH_THRESHOLD: ${{ vars.PUSH_THRESHOLD || '50' }}
+          MIN_SCORE: ${{ vars.MIN_SCORE || '8' }}
+          PUSH_THRESHOLD: ${{ vars.PUSH_THRESHOLD || '5' }}
           MAX_REVIEW_ATTEMPTS: ${{ vars.MAX_REVIEW_ATTEMPTS || '3' }}
           MAX_CANDIDATES: ${{ vars.MAX_CANDIDATES || '20000' }}
           MAX_PER_SOURCE: ${{ vars.MAX_PER_SOURCE || '0' }}
+          DATA_RETAIN_DAYS: ${{ vars.DATA_RETAIN_DAYS || '7' }}
           INTEREST_PROFILE: ${{ vars.INTEREST_PROFILE }}
           DRY_RUN: ${{ github.event.inputs.mode == 'dry-run' && '1' || '0' }}
         run: node src/reviewer.mjs
@@ -84,9 +85,8 @@ jobs:
           echo "push 失败"
           exit 1
 
-      # GitHub 原生 cron 在这个仓库投递率只有 3.5%，排行榜经常被拖到凌晨跑，
-      # 那时当天的推送记录还是空的。review 本身是 Worker 每 30 分钟准点拉起的，
-      # 所以借它的准点能力：落在 UTC 12:00-12:29 这一轮就顺手拉起排行榜。
+      # GitHub 原生 cron 投递不稳，排行榜容易被拖到凌晨跑，那时当天的推送记录还是空的。
+      # 这里借 review 的准点能力兜一层：落在 UTC 12:00 这一轮就顺手拉起排行榜。
       # （北京 20:00 = UTC 12:00）
       - name: 到点触发当日排行榜
         env:

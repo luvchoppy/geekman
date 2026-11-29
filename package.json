@@ -1,6 +1,6 @@
 {
   "name": "forum-digest",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,9 +8,12 @@
   },
   "scripts": {
     "collect": "node src/collect.mjs",
+    "collect:noai": "SCREEN_MODE=off node src/collect.mjs",
     "review": "node src/reviewer.mjs",
     "dry-run": "DRY_RUN=1 node src/reviewer.mjs",
-    "probe": "node src/probe.mjs"
+    "rank": "node src/rank.mjs",
+    "probe": "node src/probe.mjs",
+    "probe:tg": "node scripts/probe-tg.mjs"
   },
   "dependencies": {}
 }

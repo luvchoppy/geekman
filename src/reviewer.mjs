@@ -1,11 +1,11 @@
 /**
  * 阶段二：增量审核 + 攒够阈值批量推送。
  *
- * 与抓取彻底解耦。抓取 workflow 只往 data/queue-*.jsonl 追加；
+ * 与抓取彻底解耦。抓取 workflow（TG 频道 → 初筛 → 回源）只往 data/queue-*.jsonl 追加；
  * 本脚本每次运行只处理"还没有审核结论"的帖子，把结论落到 data/reviewed-*.jsonl。
  *
  * 三个文件各自只追加、互不覆盖：
- *   data/queue-{date}.jsonl            抓取写入
+ *   data/queue-{date}.jsonl            抓取写入（已回源、带正文）
  *   data/reviewed-{date}.jsonl         本脚本写入（key + verdict）
  *   data/sent-{date}.jsonl             本脚本写入（key + 推送时间）
  *   data/review-failures-{date}.jsonl  本脚本写入（失败原因，供下次排查）
@@ -24,10 +24,10 @@ const dataDir = path.join(root, 'data');
 const promptTemplate = fs.readFileSync(path.join(root, 'prompts/review.md'), 'utf8');
 
 const cfg = {
-  minScore: Number(process.env.MIN_SCORE ?? 6),
+  minScore: Number(process.env.MIN_SCORE ?? 8),
   maxPerSource: Number(process.env.MAX_PER_SOURCE ?? 0),
   maxCandidates: Number(process.env.MAX_CANDIDATES ?? 20000),
-  pushThreshold: Number(process.env.PUSH_THRESHOLD ?? 20),
+  pushThreshold: Number(process.env.PUSH_THRESHOLD ?? 5),
   maxAttempts: Number(process.env.MAX_REVIEW_ATTEMPTS ?? 3),
   dryRun: process.env.DRY_RUN === '1',
   profile: process.env.INTEREST_PROFILE ??
@@ -66,7 +66,7 @@ function pruneOldFiles() {
   const cutoff = new Date(now - RETAIN_DAYS * 86400_000).toISOString().slice(0, 10);
   const removed = [];
   for (const f of fs.readdirSync(dataDir)) {
-    const m = /^(queue|reviewed|sent|review-failures)-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
+    const m = /^(tg-raw|queue|reviewed|sent|review-failures)-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(f);
     if (!m) continue;
     if (m[2] < cutoff) {
       try { fs.unlinkSync(path.join(dataDir, f)); removed.push(f); } catch { /* 忽略 */ }
@@ -209,14 +209,16 @@ if (selected.length < cfg.pushThreshold) {
     timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
   });
 
-  let out = `📮 <b>论坛精选 ${stamp}</b>\n`;
+  let out = `📮 <b>白嫖精选 ${stamp}</b>\n`;
   out += `本期 <b>${selected.length}</b> 条（队列 ${queue.size} 条 · 已审 ${reviewed.size} 条）`;
   if (failRows.length) out += `\n<i>${failRows.length} 条审核失败，已记录待重试</i>`;
 
   selected.forEach((item, i) => {
     const score = item.verdict.score ? ` <b>${item.verdict.score}</b>` : '';
     out += `\n\n${i + 1}. <a href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>${score}\n`;
-    out += `   ▸ ${escapeHtml(item.sourceName)}`;
+    // 频道是渠道，原帖站才是内容出处，两个都给读者
+    out += `   ▸ ${escapeHtml(item.origin || item.sourceName)}`;
+    if (item.origin && item.origin !== item.sourceName) out += ` · 经 ${escapeHtml(item.sourceName)}`;
     if (item.stats) out += ` · ${escapeHtml(item.stats)}`;
     if (item.category) out += ` · ${escapeHtml(item.category)}`;
     if (item.verdict.why) out += `\n   ▸ ${escapeHtml(item.verdict.why)}`;

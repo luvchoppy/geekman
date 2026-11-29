@@ -1,50 +1,74 @@
 {
   "sources": [
     {
-      "id": "nodeseek",
-      "name": "NodeSeek",
-      "adapter": "nodeseek",
+      "id": "baipiaotg",
+      "name": "白嫖推送",
+      "adapter": "tg",
+      "channel": "baipiaotg",
       "enabled": true,
-      "baseUrl": "https://www.nodeseek.com",
-      "pages": 3,
-      "detailLimit": 45,
-      "fetchDetail": true
+      "maxPages": 5,
+      "lookbackHours": 24,
+      "note": "主力源：7.4K 订阅、日更约 169 条，ns / nodeloc / linux.do 羊毛帖 + 原帖链接"
     },
     {
-      "id": "nodeloc",
-      "name": "NodeLoc",
-      "adapter": "discourse",
+      "id": "wzxylh",
+      "name": "网络技术文章分享",
+      "adapter": "tg",
+      "channel": "wzxylh",
       "enabled": true,
-      "baseUrl": "https://www.nodeloc.com",
-      "pages": 2,
-      "fetchDetail": true,
-      "detailLimit": 30
+      "maxPages": 3,
+      "lookbackHours": 72,
+      "note": "日更约 1 条，AI 模型免费额度/中转站为主，精品低频，回溯窗口给长一点"
     },
     {
-      "id": "linuxdo",
-      "name": "LinuxDo",
-      "adapter": "linuxdo",
+      "id": "zrj96",
+      "name": "zrj766的频道",
+      "adapter": "tg",
+      "channel": "zrj96",
       "enabled": true,
-      "baseUrl": "https://linux.do",
-      "windowHours": 24
+      "maxPages": 3,
+      "lookbackHours": 24,
+      "note": "日更约 36 条，黑五优惠 + 开源工具 + VPS 测评"
     },
     {
-      "id": "1a2x",
-      "name": "1A2X",
-      "adapter": "rss",
-      "enabled": true,
-      "baseUrl": "https://1a2x.com",
-      "feedUrl": "https://1a2x.com/rss.xml",
-      "windowHours": 24,
-      "fetchDetail": false
+      "id": "nodeseekc",
+      "name": "NodeSeek官方频道",
+      "adapter": "tg",
+      "channel": "nodeseekc",
+      "enabled": false,
+      "maxPages": 2,
+      "lookbackHours": 6,
+      "note": "日更 3130 条，直接送审会淹没信号（169 vs 3130）。需要交叉验证时再单独开"
+    },
+    {
+      "id": "geekshare",
+      "name": "极客分享",
+      "adapter": "tg",
+      "channel": "geekshare",
+      "enabled": false,
+      "maxPages": 2,
+      "lookbackHours": 72,
+      "note": "日更约 1 条，开源工具为主，偶发 VPS 优惠；信号太少，默认关"
     },
     {
       "id": "v2ex",
       "name": "V2EX",
       "adapter": "v2ex",
-      "enabled": true,
+      "enabled": false,
       "baseUrl": "https://www.v2ex.com",
-      "windowHours": 24
+      "windowHours": 24,
+      "note": "直抓兜底（v1 遗留）。纯频道方案下默认关，多 60 条/天但混合架构干净度略降"
+    },
+    {
+      "id": "1a2x",
+      "name": "1A2X",
+      "adapter": "rss",
+      "enabled": false,
+      "baseUrl": "https://1a2x.com",
+      "feedUrl": "https://1a2x.com/rss.xml",
+      "windowHours": 24,
+      "fetchDetail": false,
+      "note": "直抓兜底（v1 遗留）。默认关"
     }
   ]
 }

@@ -1,38 +1,41 @@
-name: forum-collect
+name: tg-collect
 
-# 只负责抓取：把 NodeSeek / NodeLoc / LinuxDo / NHT 的新帖塞进 data/queue-*.jsonl。
-# 审核由独立的 forum-review 负责，两边互不阻塞。
+# v2：唯一的列表来源是 Telegram 频道（t.me/s/{channel}）。
+# 一次运行做四件事：抓频道 → 按 channel:msgId 去重 → AI 标题初筛 → 按域名回源 → 写 data/queue-{date}.jsonl
+#
+# 为什么不再需要常驻循环 / Cloudflare Worker 调度：
+# t.me/s/ 给的是历史消息，?before={msgId} 还能继续往前翻，
+# 所以 cron 漏跑几小时也不会永久丢数据，下一次运行自动补回来。
+# 单次 1-2 分钟，比 v1 的 1454 分钟/天低一个数量级。
 
 on:
   schedule:
-    # Worker 每 30 分钟调一次，这里只是兜底
-    - cron: '7,37 * * * *'
+    # 10 分钟一次：频道日更总量约 200 条，一页给 20 条，10 分钟一抓绰绰有余
+    - cron: '*/10 * * * *'
   workflow_dispatch:
     inputs:
-      # 保留这个输入只为兼容 Cloudflare Worker 的 dispatch 负载：
-      # 它固定发 { mode: 'loop', rounds: '24' }，缺了 mode 会被 GitHub 判 422
-      # 整次派发静默失败（Worker 侧只 console.log，看不出错）。
-      mode:
-        description: '保留字段（抓取端不使用）'
+      screen_mode:
+        description: '初筛模式：ai=正常 / off=全部放行（排查用）'
         type: choice
-        default: loop
-        options: [loop, dry-run]
-      rounds:
-        description: '循环轮数（每轮约 10 分钟）'
+        default: ai
+        options: [ai, off]
+      lookback_hours:
+        description: '回溯小时数（补历史用，默认 24）'
         default: '24'
 
 permissions:
   contents: write
 
 concurrency:
-  group: forum-collect
-  # 改成 true：旧 run 长期占锁时，新 run 直接顶掉，避免一直排队
-  cancel-in-progress: true
+  group: tg-collect
+  # 单次运行只有 1-2 分钟，撞上了就排队等前一个收尾，
+  # cancel 会丢掉已经抓到但还没落盘的消息
+  cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 359
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,31 +44,50 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
 
+      # NodeSeek 正文只能靠 curl_cffi 的 TLS 指纹拿到，回源这一段留在 Python 里
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
 
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: pip-curl-cffi-v3
+          key: pip-nodeseek-backfill-v4
 
       - name: 安装依赖
         run: |
           pip install --quiet curl_cffi beautifulsoup4 lxml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --autostash origin main || true
 
-      - name: 长驻抓取入队
+      - name: 抓频道 + 初筛 + 回源
         env:
-          COLLECT_ONLY: '1'
-          LOOP_ROUNDS: ${{ github.event.inputs.rounds || '24' }}
-          LOOP_INTERVAL_MS: '600000'
-          PROXY_PREFIX: ${{ vars.PROXY_PREFIX }}
-          PROXY_TOKEN: ${{ secrets.PROXY_TOKEN }}
-          PROXY_ENABLED: ${{ vars.PROXY_ENABLED || '0' }}
-          PROXY_HOSTS: ${{ vars.PROXY_HOSTS || 'nodeseek.com' }}
-          ENABLE_JINA_FALLBACK: ${{ vars.ENABLE_JINA_FALLBACK || '1' }}
-          COLLECT_WINDOW_MINUTES: ${{ vars.COLLECT_WINDOW_MINUTES || '25' }}
-          NODESEEK_PAGES: ${{ vars.NODESEEK_PAGES || '4' }}
-          NODESEEK_DETAIL: ${{ vars.NODESEEK_DETAIL || '200' }}
-        run: node scripts/loop.mjs
+          REVIEW_BASE_URL: ${{ vars.REVIEW_BASE_URL || 'https://napi.luvz.top/v1' }}
+          REVIEW_API_KEY: ${{ secrets.LLM_API_KEY }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL || 'deepseek-v4.1-flash-1017' }}
+          REVIEW_MAX_TOKENS: ${{ vars.REVIEW_MAX_TOKENS || '16000' }}
+          SCREEN_MODE: ${{ github.event.inputs.screen_mode || 'ai' }}
+          SCREEN_BATCH_SIZE: ${{ vars.SCREEN_BATCH_SIZE || '20' }}
+          SCREEN_CONCURRENCY: ${{ vars.SCREEN_CONCURRENCY || '2' }}
+          SCREEN_MIN_SCORE: ${{ vars.SCREEN_MIN_SCORE || '0' }}
+          TG_MAX_PAGES: ${{ vars.TG_MAX_PAGES || '4' }}
+          TG_LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours || vars.TG_LOOKBACK_HOURS || '24' }}
+          MAX_QUEUE_PER_RUN: ${{ vars.MAX_QUEUE_PER_RUN || '60' }}
+          PYTHON: python3
+        run: node src/collect.mjs
+
+      - name: 提交采集结果
+        run: |
+          git add -A data state 2>/dev/null || true
+          if git diff --staged --quiet; then
+            echo "没有需要提交的变更"
+            exit 0
+          fi
+          git commit -m "chore(collect): queue update [skip ci]" -q
+          for i in 1 2 3; do
+            if git pull --rebase --autostash -q && git push -q; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 2
+          done
+          echo "push 失败"
+          exit 1
