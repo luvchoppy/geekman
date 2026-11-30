@@ -60,6 +60,21 @@ if (firstHtml && /nodeloc|discourse/i.test(seed.url)) {
   if (cookedAt >= 0) console.log('[诊断] cooked 附近: ' + firstHtml.slice(Math.max(0, cookedAt - 80), cookedAt + 160).replace(/\s+/g, ' '));
   const parsed = parseDiscourseTopicHtml(firstHtml);
   console.log(`[诊断] 解析 text=${parsed.text.length} 字 / replies=${parsed.replies.length} / title=${parsed.title}`);
+
+  // 匿名 HTML 是 JS 壳时，换爬虫 UA 看服务端渲染的 crawler 布局能不能拿到
+  try {
+    const botHtml = await requestText(seed.url, {
+      timeout: 25000,
+      retries: 0,
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' },
+    });
+    const botMarks = [...botHtml.matchAll(/<(?:article|div)\b[^>]*\bid="post_(\d+)"[^>]*>/gi)];
+    const botParsed = parseDiscourseTopicHtml(botHtml);
+    console.log(`[诊断] 爬虫UA ${botHtml.length} 字节 / post 标记 ${botMarks.length} / 解析 text=${botParsed.text.length} 字 / replies=${botParsed.replies.length}`);
+  } catch (err) {
+    console.log(`[诊断] 爬虫UA 失败：${err.message.slice(0, 140)}`);
+  }
+
   try {
     await fetchDiscourseTopicHtml(seed.url);
     console.log('[诊断] fetchDiscourseTopicHtml OK');

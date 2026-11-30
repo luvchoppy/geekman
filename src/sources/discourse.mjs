@@ -68,13 +68,28 @@ export function parseDiscourseTopicHtml(html) {
   };
 }
 
+/**
+ * NodeLoc 的匿名 HTML 是 Ember 的 JS 壳（98KB 但没有一条帖子），
+ * 但 Discourse 给搜索引擎爬虫会输出服务端渲染的 crawler 布局。
+ * 所以正常 UA 解析不出来时，换爬虫 UA 再试一次——这是拿公开页面正文的标准做法。
+ */
+const CRAWLER_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+
 /** 直接抓帖子 HTML 页并解析（NodeLoc 现在只能这么拿正文） */
 export async function fetchDiscourseTopicHtml(pageUrl) {
-  const html = await requestText(pageUrl, { timeout: 25000, retries: 1 });
-  if (/这个主题不存在|主题不存在/.test(html.slice(0, 4000))) throw new Error('主题不存在（404 页）');
-  const parsed = parseDiscourseTopicHtml(html);
-  if (!parsed.text) throw new Error('HTML 里没解析出正文');
-  return parsed;
+  let lastErr;
+  for (const headers of [{}, { 'user-agent': CRAWLER_UA }]) {
+    try {
+      const html = await requestText(pageUrl, { timeout: 25000, retries: 0, headers });
+      if (/主题不存在/.test(html.slice(0, 4000))) throw new Error('主题不存在（404 页）');
+      const parsed = parseDiscourseTopicHtml(html);
+      if (!parsed.text) throw new Error('HTML 里没解析出正文（可能是 JS 壳页面）');
+      return parsed;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
 }
 
 /**
