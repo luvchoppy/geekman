@@ -20,8 +20,8 @@ on:
         default: ai
         options: [ai, off]
       lookback_hours:
-        description: '回溯小时数（补历史用，默认 24）'
-        default: '24'
+        description: '回溯小时数，留空 = 用各频道配置（补历史时再填，例如 48）'
+        default: ''
 
 permissions:
   contents: write
