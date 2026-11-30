@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { backfillItems, originOf } from '../src/backfill.mjs';
+import { fetchDiscourseTopicHtml, parseDiscourseTopicHtml } from '../src/sources/discourse.mjs';
 import { requestText } from '../src/lib/http.mjs';
 
 const arg = process.argv[2];
@@ -41,11 +42,30 @@ console.log(`[判定] ${JSON.stringify(originOf(seed.url))}`);
 console.log(`[标题] ${seed.title}`);
 
 // 先单独测一次"能不能把这个页面取下来"，把失败原因和 WAF 误判分开看清楚
+let firstHtml = '';
 try {
-  const html = await requestText(seed.url, { timeout: 25000, retries: 0 });
-  console.log(`[直连] OK ${html.length} 字节`);
+  firstHtml = await requestText(seed.url, { timeout: 25000, retries: 0 });
+  console.log(`[直连] OK ${firstHtml.length} 字节`);
 } catch (err) {
   console.log(`[直连] 失败：${err.message.slice(0, 200)}`);
+}
+
+// Discourse 站点的解析细节：到底是没抓到、还是抓到了但选择器不对
+if (firstHtml && /nodeloc|discourse/i.test(seed.url)) {
+  const marks = [...firstHtml.matchAll(/<(?:article|div)\b[^>]*\bid="post_(\d+)"[^>]*>/gi)];
+  const cooked = (firstHtml.match(/class="[^"]*\bcooked\b[^"]*"/gi) ?? []).length;
+  console.log(`[诊断] post 标记 ${marks.length} 个 / cooked 出现 ${cooked} 次 / 命中404页=${/主题不存在/.test(firstHtml.slice(0, 4000))}`);
+  if (marks[0]) console.log('[诊断] 首个 post 开标签: ' + marks[0][0].replace(/\s+/g, ' ').slice(0, 160));
+  const cookedAt = firstHtml.indexOf('cooked');
+  if (cookedAt >= 0) console.log('[诊断] cooked 附近: ' + firstHtml.slice(Math.max(0, cookedAt - 80), cookedAt + 160).replace(/\s+/g, ' '));
+  const parsed = parseDiscourseTopicHtml(firstHtml);
+  console.log(`[诊断] 解析 text=${parsed.text.length} 字 / replies=${parsed.replies.length} / title=${parsed.title}`);
+  try {
+    await fetchDiscourseTopicHtml(seed.url);
+    console.log('[诊断] fetchDiscourseTopicHtml OK');
+  } catch (err) {
+    console.log(`[诊断] fetchDiscourseTopicHtml 失败：${err.message.slice(0, 160)}`);
+  }
 }
 
 const started = Date.now();
