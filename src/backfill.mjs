@@ -9,18 +9,14 @@ import { requestText, sleep } from './lib/http.mjs';
  *
  * 三种来源站的现实情况（2026-11-30 实测，别重复调研）：
  *   NodeSeek  ✅ 正文 + 评论 —— 需要 TLS 指纹，走 scripts/fetch-nodeseek.py（curl_cffi）
- *   NodeLoc   ⚠️ 正文 —— 站点把 /t/{id}.json 关成了 404，匿名 HTML 又是 Ember 的 JS 壳
- *              （98KB 里一条帖子都没有，换成 Googlebot UA 也一样），
- *              所以最后一步只能借渲染服务把 DOM 跑出来，见 fetchViaJina()
+ *   NodeLoc   ⚠️ 正文摘要 —— 站点把 /t/{id}.json 关成了 404，匿名 HTML 又是 Ember 的 JS 壳
+ *              （98KB 里一条帖子都没有，换 Googlebot UA 也一样）。
+ *              但 /latest.rss 是开的，一个请求能拿到"标题 + 正文摘要"，
+ *              拿不到时再试 HTML/JSON，最差降级成只有标题
  *   LinuxDo   ❌ 403 挑战 + 429 限流，四种办法全试过，只能优雅降级成"只有标题"
  *
  * 回源量从 v1 的 900 次/天降到 20-30 次/天：只有初筛 keep 的才回源。
  */
-
-const JINA_BASE = 'https://r.jina.ai/';
-/** 渲染兜底默认开着，但每天最多用这么多次——它是外部服务，别把限额烧完 */
-const JINA_ENABLED = process.env.ENABLE_JINA_BACKFILL !== '0';
-const JINA_MAX = Number(process.env.JINA_MAX_PER_RUN ?? 8);
 
 const ORIGINS = [
   { kind: 'nodeseek', name: 'NodeSeek', hosts: ['nodeseek.com'], id: (u) => u.pathname.match(/\/post-(\d+)/)?.[1] },
@@ -67,23 +63,42 @@ function markdownToText(md) {
     .trim();
 }
 
+const rssCache = new Map();
+
 /**
- * 渲染兜底：NodeLoc 的页面必须跑 JS 才有正文，r.jina.ai 是无头浏览器 + 阅读器，
- * 用 x-target-selector 只取帖子流，避开站点的导航和侧栏噪音。
+ * 站点 RSS 里的「标题 + 正文摘要」，按 topic id 建索引。
+ * NodeLoc 的 /latest.rss 是《开放》的，一次请求就能给最近几十条帖子的摘要，
+ * 比逐帖渲染便宜得多；也是"HTML 是 JS 壳 + JSON 关闭"这种情况下唯一的第一方通道。
  */
-async function fetchViaJina(pageUrl) {
-  const body = await requestText(JINA_BASE + pageUrl, {
-    timeout: 45000,
-    retries: 1,
-    headers: {
-      'x-respond-with': 'markdown',
-      'x-target-selector': '.post-stream',
-    },
-  });
-  const text = markdownToText(body);
-  if (text.length < 20) throw new Error('渲染结果为空');
-  return text.slice(0, 1500);
+async function rssIndex(origin) {
+  if (rssCache.has(origin)) return rssCache.get(origin);
+  const map = new Map();
+  try {
+    const xml = await requestText(`${origin}/latest.rss`, { timeout: 25000, retries: 1 });
+    for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+      const block = m[1];
+      const link = block.match(/<link>([\s\S]*?)<\/link>/i)?.[1] ?? '';
+      const id = link.match(/\/t\/(?:[^/]+\/)?(\d+)/)?.[1];
+      if (!id) continue;
+      const desc = block.match(/<description>([\s\S]*?)<\/description>/i)?.[1] ?? '';
+      const title = block.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+      const text = markdownToText(
+        stripCdata(desc)
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"').replace(/&#3[49];/g, "'")
+          .replace(/&amp;/g, '&'),
+      );
+      map.set(id, { title: markdownToText(stripCdata(title)), text });
+    }
+  } catch (err) {
+    console.warn(`  ! NodeLoc RSS 取不到（${err.message.slice(0, 80)}），只能逐帖试 HTML`);
+  }
+  rssCache.set(origin, map);
+  return map;
 }
+
+const stripCdata = (s = '') => String(s).replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '').trim();
 
 /** 跑 curl_cffi 回源脚本，一次子进程处理一批 URL */
 function runNodeseekBackfill(urls, { log = () => {}, timeoutMs = 240000 } = {}) {
@@ -150,37 +165,34 @@ export async function backfillItems(items, { log = () => {} } = {}) {
     }
   }
 
-  // ---- NodeLoc：HTML → JSON → 渲染兜底，串行 + 间隔，别把小站打疼 ----
-  let jinaUsed = 0;
+  // ---- NodeLoc：RSS 摘要 → HTML → JSON，串行 + 间隔，别把小站打疼 ----
   for (const item of nodeloc) {
     const o = originOf(item.url);
+    const origin = new URL(item.url).origin;
     let detail = null;
     let err = null;
+    let via = '';
 
-    try {
-      detail = await fetchDiscourseTopicHtml(item.url);
-    } catch (e1) {
-      err = e1;
-      // 少数站点（Discourse 默认配置）HTML 里没正文但 JSON 开放，留一条退路
-      if (o.topicId) {
-        try {
-          const origin = new URL(item.url).origin;
-          detail = await fetchDiscourseTopic(origin, o.topicId);
-        } catch (e2) {
-          err = e2;
-        }
-      }
-    }
-
-    // NodeLoc 这类"HTML 是 JS 壳、JSON 又关掉"的站点，只能借渲染服务
-    if ((!detail || !detail.text) && JINA_ENABLED && jinaUsed < JINA_MAX) {
-      jinaUsed += 1;
+    // 第一档：站点 RSS（一次请求覆盖最近几十条，最省）
+    const rss = await rssIndex(origin);
+    const hit = o.topicId ? rss.get(o.topicId) : undefined;
+    if (hit && hit.text) {
+      detail = { text: hit.text.slice(0, 1500), replies: [], views: 0, opLikes: 0 };
+      via = 'rss';
+    } else {
       try {
-        const text = await fetchViaJina(item.url);
-        detail = { text, replies: [], views: 0, opLikes: 0 };
-        log(`  · NodeLoc #${o.topicId ?? '?'} 走渲染兜底成功（${text.length} 字）`);
-      } catch (e3) {
-        err = e3;
+        detail = await fetchDiscourseTopicHtml(item.url);
+        via = 'html';
+      } catch (e1) {
+        err = e1;
+        if (o.topicId) {
+          try {
+            detail = await fetchDiscourseTopic(origin, o.topicId);
+            via = 'json';
+          } catch (e2) {
+            err = e2;
+          }
+        }
       }
     }
 
@@ -189,7 +201,8 @@ export async function backfillItems(items, { log = () => {} } = {}) {
       item.replies = detail.replies ?? [];
       if (detail.views || detail.opLikes) item.stats = `${detail.views} 浏览 / ${detail.opLikes} 赞`;
       item.backfill = 'ok';
-      log(`  · NodeLoc #${o.topicId ?? '?'} 回源成功（正文 ${item.text.length} 字 / 评论 ${item.replies.length} 条）`);
+      item.backfillVia = via;
+      log(`  · NodeLoc #${o.topicId ?? '?'} ${via} 通道回源成功（正文 ${item.text.length} 字 / 评论 ${item.replies.length} 条）`);
     } else {
       item.backfill = 'failed';
       item.text = item.summary ?? '';

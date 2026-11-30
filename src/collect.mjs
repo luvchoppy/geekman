@@ -170,6 +170,7 @@ if (kept.length) {
     stats: c.stats,
     screen: c.screen ? { score: c.screen.score, why: c.screen.why } : undefined,
     backfill: c.backfill ?? 'skipped',
+    ...(c.backfillVia ? { backfillVia: c.backfillVia } : {}),
     // 正文放宽到 1500：提示词要靠正文判断信息量，切太短会误杀长文帖
     text: (c.text ?? '').slice(0, 1500),
     ...(Array.isArray(c.images) && c.images.length ? { images: c.images.slice(0, 2) } : {}),
