@@ -65,7 +65,7 @@ tg-collect（每 10 分钟）                        tg-review（每 15 分钟 +
 | 来源站 | 正文 | 评论 | 实现 |
 |---|---|---|---|
 | NodeSeek | ✅ | ✅ | `curl_cffi`（`scripts/fetch-nodeseek.py`）+ `.post-content` |
-| NodeLoc | ✅ | ✅ | 服务端渲染的 HTML，`.cooked` 正文 + `article#post_N` 回复（`/t/{id}.json` 站点已关，404） |
+| NodeLoc | ✅ | ⚠️ 无 | 站点把 `/t/{id}.json` 关成 404、匿名 HTML 是 Ember 的 JS 壳（Googlebot UA 也一样），所以走 r.jina.ai 渲染兜底：`X-Target-Selector: .post-stream` 只取帖子流 |
 | LinuxDo | ❌ | ❌ | 403 挑战 + 429 限流，四种办法（直连/RSS/jina/curl_cffi）全试过 |
 
 LinuxDo 的补救：它出现在 `baipiaotg` 里说明频道主已人工筛过一轮，且羊毛帖标题通常写得直白，
@@ -129,6 +129,8 @@ node src/reviewer.mjs                  # 终审（DRY_RUN=1 只打印不发）
 | `TG_MAX_PAGES` | 4 | 每个频道最多回溯几页（一页 20 条） |
 | `TG_LOOKBACK_HOURS` | 24 | 回溯窗口，补历史时调大 |
 | `MAX_QUEUE_PER_RUN` | 60 | 单轮最多回源入队多少条 |
+| `ENABLE_JINA_BACKFILL` | 1 | NodeLoc 渲染兜底开关（站点 JS 壳+JSON 关闭，只能借 r.jina.ai） |
+| `JINA_MAX_PER_RUN` | 8 | 单轮最多用几次渲染兜底，避免烧掉外部服务限额 |
 | `MAX_PER_SOURCE` | 0（不限） | 单次推送里单个频道最多几条 |
 | `MAX_REVIEW_ATTEMPTS` | 3 | 同一条终审最多重试几次 |
 | `REVIEW_BATCH_SIZE` | 10 | 终审每次送 AI 几条 |
@@ -182,8 +184,9 @@ docs/plan-v2.md                 v2 设计文档
 **NodeSeek 正文抓不到**：runner IP 被 Cloudflare 限流。回源失败不阻塞流程，
 那批消息降级成「只有标题」进终审；下一次运行换 IP 就好了。
 
-**NodeLoc 回源拿到 404**：站点把 `/t/{id}.json` 关了（2026-11-30 起），代码走 HTML 解析；
-真要排查就用 `probe-tg` 的 `url` 输入跑一次回源体检。Discourse 对小站有速率限制，`backfill.mjs` 里每条之间留了 800ms。
+**NodeLoc 回源拿到 404 / 只有标题**：站点把 `/t/{id}.json` 关了、HTML 又是 JS 壳（2026-11-30 起），
+代码先试 HTML、再试 JSON、最后走 `r.jina.ai` 渲染兜底（`ENABLE_JINA_BACKFILL=1`，默认开，单轮上限 8 次）。
+三档都失败就降级成只有标题，不阻塞流程。排查用 `probe-tg` 的 `url` 输入跑一次回源体检。
 
 **想加频道**：`config/sources.json` 里加一条 `{"id": "频道名", "adapter": "tg", "enabled": true}`，
 `id` 就是 `t.me/s/` 后面的那串。先跑 `node scripts/probe-tg.mjs 频道名` 确认能解析。
