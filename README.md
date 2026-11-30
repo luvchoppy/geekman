@@ -22,10 +22,10 @@ v2 把抓取换成 `GET https://t.me/s/{channel}` 一个接口读多个频道的
 
 ---
 
-## 架构：三个 workflow，各干一件事
+## 架构：两个 workflow，各干一件事
 
 ```
-tg-collect（每 10 分钟）                        tg-review（每 15 分钟 + 采集结束触发）
+tg-collect（链式续跑，每轮约 15 分钟）            tg-review（每 15 分钟 + 采集结束后派发）
   t.me/s/{channel} 轮询（可 ?before= 回溯）        读 queue，只审"还没结论"的帖
   按 channel:msgId + 目标URL 去重                  终审：prompts/review.md，MIN_SCORE=8
         ↓ 写 tg-raw-{date}.jsonl                 达标（keep 且 score ≥ MIN_SCORE）
@@ -36,6 +36,11 @@ tg-collect（每 10 分钟）                        tg-review（每 15 分钟 +
                                                     daily-ranking（每天 20:00 北京）
                                                      从当天已推送的里再挑 10 条「最值得薅」
 ```
+
+**调度为什么要链式续跑**：GitHub 原生 cron 在这个仓库的投递率实测只有 1-3 次/天
+（v1 的 `*/5` heartbeat 一天 2 次，v2 上线当天复查 3 小时 0 次）。所以真正驱动流水线的是
+「每次跑完自己派下一轮」：`tg-collect` 结束时先派 `tg-review`，休眠 15 分钟再派下一轮 `tg-collect`。
+整点 cron 只当链子断掉后的自愈入口。单次运行的 runner 时间由公开仓库的免费额度覆盖。
 
 **为什么初筛和终审分两段**：频道消息只有标题。先花极低成本按标题判断「值不值得回源」，
 把回源量压到 20-30 次/天，再在一个已经有正文和评论的池子里做严格终审。
@@ -129,6 +134,8 @@ node src/reviewer.mjs                  # 终审（DRY_RUN=1 只打印不发）
 | `TG_MAX_PAGES` | 4 | 每个频道最多回溯几页（一页 20 条） |
 | `TG_LOOKBACK_HOURS` | 24 | 回溯窗口，补历史时调大 |
 | `MAX_QUEUE_PER_RUN` | 60 | 单轮最多回源入队多少条 |
+| `CHAIN_ENABLED` | 1 | 链式续跑开关，设 `0` 就退回"只靠 cron" |
+| `CHAIN_SLEEP_SECONDS` | 900 | 续跑间隔（秒），决定流水线的实际节奏 |
 | `MAX_PER_SOURCE` | 0（不限） | 单次推送里单个频道最多几条 |
 | `MAX_REVIEW_ATTEMPTS` | 3 | 同一条终审最多重试几次 |
 | `REVIEW_BATCH_SIZE` | 10 | 终审每次送 AI 几条 |
