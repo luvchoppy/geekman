@@ -102,15 +102,24 @@ jobs:
       # 链式续跑：cron 投递率只有 1-3 次/天，靠它续不上；这里每次跑完自己派下一轮。
       # 先派审核（用 GITHUB_TOKEN 派发的 run 不会触发 workflow_run，所以要显式派），
       # 睡够间隔再派下一轮采集。链条一旦断掉，整点 cron 会是自愈入口。
+      # 开关判断写在 shell 里而不是 if: —— if 表达式对未设置的 vars 判空容易踩坑，
+      # 放 shell 里还能把实际取到的值打进日志。
       - name: 链式续跑
-        if: ${{ vars.CHAIN_ENABLED != '0' && github.event.inputs.chain != '0' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHAIN: ${{ github.event.inputs.chain }}
+          CHAIN_ENABLED: ${{ vars.CHAIN_ENABLED }}
+          CHAIN_SLEEP: ${{ github.event.inputs.chain_sleep || vars.CHAIN_SLEEP_SECONDS || 900 }}
+          REPO: ${{ github.repository }}
         run: |
-          gh workflow run review.yml --repo ${{ github.repository }} --ref main -f mode=run \
+          echo "chain=${CHAIN:-<空>} chain_enabled=${CHAIN_ENABLED:-<未设置>} sleep=${CHAIN_SLEEP}"
+          if [ "${CHAIN}" = "0" ] || [ "${CHAIN_ENABLED}" = "0" ]; then
+            echo "链式续跑已关闭，只跑这一轮"
+            exit 0
+          fi
+          gh workflow run review.yml --repo "$REPO" --ref main -f mode=run \
             || echo "审核派发失败（可能已有一次在跑），不影响采集续跑"
-          SLEEP=${{ github.event.inputs.chain_sleep || vars.CHAIN_SLEEP_SECONDS || 900 }}
-          echo "休眠 ${SLEEP}s 后续跑下一轮采集"
-          sleep "$SLEEP"
-          gh workflow run digest.yml --repo ${{ github.repository }} --ref main -f chain=1 \
+          echo "休眠 ${CHAIN_SLEEP}s 后续跑下一轮采集"
+          sleep "$CHAIN_SLEEP"
+          gh workflow run digest.yml --repo "$REPO" --ref main -f chain=1 \
             || echo "续跑派发失败，等整点 cron 兜底"
