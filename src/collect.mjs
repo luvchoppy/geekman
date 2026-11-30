@@ -35,9 +35,18 @@ const cfg = {
   screenMinScore: Number(process.env.SCREEN_MIN_SCORE ?? 0),
   maxQueuePerRun: Number(process.env.MAX_QUEUE_PER_RUN ?? 60),
   fallbackMax: Number(process.env.SCREEN_FALLBACK_MAX ?? 40),
-  maxPages: Number(process.env.TG_MAX_PAGES ?? 4),
-  lookbackHours: Number(process.env.TG_LOOKBACK_HOURS ?? 24),
+  // 这两个是"手动覆盖"，平时为 undefined，让每个频道用自己 config 里的值
+  // （baipiaotg 要翻 10 页，wzxylh 要 72 小时窗口，不能被一个全局默认值抹平）
+  maxPagesOverride: envNumber('TG_MAX_PAGES'),
+  lookbackHoursOverride: envNumber('TG_LOOKBACK_HOURS'),
 };
+
+function envNumber(name) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
 
 const log = (...a) => console.log(...a);
 // 北京时间切天，和排行榜保持一致
@@ -80,8 +89,8 @@ for (const source of active) {
   const t0 = Date.now();
   try {
     const res = await getAdapter(source.adapter)(source, {
-      maxPages: cfg.maxPages,
-      lookbackHours: cfg.lookbackHours,
+      maxPages: cfg.maxPagesOverride,
+      lookbackHours: cfg.lookbackHoursOverride,
     });
     // 频道标题可能配置里写错，以页面上的为准
     source.name = res.title || source.name;

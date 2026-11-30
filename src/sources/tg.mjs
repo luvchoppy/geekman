@@ -143,6 +143,7 @@ export function parseChannel(html, channel) {
  */
 export async function fetchTg(source, ctx = {}) {
   const channel = source.channel ?? source.id;
+  // 优先级：手动覆盖（workflow 输入）> 频道自己的配置 > 全局默认
   const maxPages = Number(ctx.maxPages ?? source.maxPages ?? process.env.TG_MAX_PAGES ?? 4);
   const lookbackHours = Number(ctx.lookbackHours ?? source.lookbackHours ?? process.env.TG_LOOKBACK_HOURS ?? 24);
   const cutoff = Date.now() - lookbackHours * 3600_000;

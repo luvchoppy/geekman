@@ -70,8 +70,8 @@ jobs:
           SCREEN_BATCH_SIZE: ${{ vars.SCREEN_BATCH_SIZE || '20' }}
           SCREEN_CONCURRENCY: ${{ vars.SCREEN_CONCURRENCY || '2' }}
           SCREEN_MIN_SCORE: ${{ vars.SCREEN_MIN_SCORE || '0' }}
-          TG_MAX_PAGES: ${{ vars.TG_MAX_PAGES || '4' }}
-          TG_LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours || vars.TG_LOOKBACK_HOURS || '24' }}
+          TG_MAX_PAGES: ${{ vars.TG_MAX_PAGES }}
+          TG_LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours || vars.TG_LOOKBACK_HOURS }}
           MAX_QUEUE_PER_RUN: ${{ vars.MAX_QUEUE_PER_RUN || '60' }}
           PYTHON: python3
         run: node src/collect.mjs
