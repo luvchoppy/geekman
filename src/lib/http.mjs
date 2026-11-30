@@ -5,10 +5,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * WAF 挑战页 / NodeSeek 的 IPv6 拒绝页，命中即视为抓取失败而不是数据。
- * v2 只剩 t.me（无防护）和 NodeLoc（Discourse）走 Node，这个判断主要用来
- * 防止把一张「Just a moment」当成列表解析出 0 条后还误判成"今天没新帖"。
+ * 只在 200 响应上判断，所以这里列的都是"200 但其实是拦截页"的特征。
+ * 注意 Discourse 的 <noscript> 里也有 "Enable JavaScript" 之类的话，
+ * 别把这种正常页面误判成挑战页（NodeLoc 就踩过这个坑）。
  */
-const CHALLENGE = /just a moment|cf-browser-verification|cf_chl_|Attention Required|Enable JavaScript and cookies|Verifying you are human|ipv6\s*已关闭|closed IPv6/i;
+const CHALLENGE = /just a moment|cf-browser-verification|cf_chl_|Attention Required|Verifying you are human|ipv6\s*已关闭|closed IPv6/i;
 
 /** 真实浏览器会带的指纹头，缺了容易被 WAF 打成机器人 */
 const BROWSER_HEADERS = {
@@ -55,8 +56,10 @@ export async function requestText(url, opts = {}) {
         lastErr = new Error(`HTTP ${res.status} ${url} :: ${body.slice(0, 160).replace(/\s+/g, ' ')}`);
         continue;
       }
-      if (CHALLENGE.test(body.slice(0, 4000))) {
-        lastErr = new Error(`WAF challenge ${url}`);
+      const hit = body.slice(0, 4000).match(CHALLENGE);
+      if (hit) {
+        // 把命中的关键词一起报出来：是挑战页还是误判，一眼能看出来
+        lastErr = new Error(`WAF challenge ${url} (命中 "${hit[0]}")`);
         continue;
       }
       return body;

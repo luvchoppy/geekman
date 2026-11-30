@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { backfillItems, originOf } from '../src/backfill.mjs';
+import { requestText } from '../src/lib/http.mjs';
 
 const arg = process.argv[2];
 
@@ -38,6 +39,14 @@ if (!seed?.url) {
 console.log(`[URL] ${seed.url}`);
 console.log(`[判定] ${JSON.stringify(originOf(seed.url))}`);
 console.log(`[标题] ${seed.title}`);
+
+// 先单独测一次"能不能把这个页面取下来"，把失败原因和 WAF 误判分开看清楚
+try {
+  const html = await requestText(seed.url, { timeout: 25000, retries: 0 });
+  console.log(`[直连] OK ${html.length} 字节`);
+} catch (err) {
+  console.log(`[直连] 失败：${err.message.slice(0, 200)}`);
+}
 
 const started = Date.now();
 const [item] = await backfillItems([{ ...seed, links: [] }], { log: (m) => console.log(m) });
