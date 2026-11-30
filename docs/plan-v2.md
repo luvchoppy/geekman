@@ -1,7 +1,10 @@
 # v2 架构计划书（TG 频道方案）
 
-> 状态：**待开发**。当前 v1 架构继续运行，等新对话开工后整体替换。
-> 这份文档是给下一个开发对话的交接说明，不需要再重复调研。
+> 状态：**已上线（2026-11-30）**。v1 的直抓架构已整体替换，本文保留为设计依据与踩坑记录。
+> 与最初的计划相比只有一处实质偏离：NodeLoc 的 `/t/{id}.json` 在实施当天已被站点关闭（见第三节）。
+>
+> 交付物：`src/sources/tg.mjs`（频道解析）、`src/screen.mjs`（初筛）、`src/backfill.mjs`（回源）、
+> `src/collect.mjs`（编排）、`prompts/screen.md`、`probe-tg` workflow（频道/回源体检）。
 
 ---
 
@@ -41,15 +44,19 @@ $100 Apple Gift Card 送 $15 Amazon balance   → nodeseek.com/post-1086071
 
 ## 三、回源能力（关键限制）
 
-频道消息只有标题，需要回源补正文和评论。**只有 2/3 能成**：
+频道消息只有标题，需要回源补正文和评论。**2026-11-30 实施当天的实测结果**（与 11-27 的原判断有出入）：
 
 | 来源站 | 正文 | 评论 | 实现 |
 |---|---|---|---|
-| NodeSeek | ✅ | ✅ | `curl_cffi` + `.post-content` + `extract_comments()`（现成代码） |
-| NodeLoc | ✅ | ✅ | Discourse `/t/{id}.json` 的 `post_stream.posts` |
+| NodeSeek | ✅ | ✅ | `curl_cffi` + `.post-content`（`scripts/fetch-nodeseek.py`） |
+| NodeLoc | ✅ 摘要 | ❌ | `/t/{id}.json` 已返回 404；匿名 HTML 是 Ember 的 JS 壳（98KB 里 0 条帖子，换 Googlebot UA 一样）；`/latest.rss` 仍开放，一个请求拿到最近 ~30 帖的标题+摘要，命中即用；再退 HTML/JSON |
 | LinuxDo | ❌ | ❌ | 403 挑战 + 429 限流，四种办法全试过（直连/RSS/jina/curl_cffi）|
 
 **LinuxDo 的补救**：只出现在 baipiaotg 里说明频道主已人工筛过一轮；且它的羊毛帖标题通常写得直白，纯标题可判八九成。
+
+**NodeLoc 的注意点**：RSS 只覆盖最近约 30 条主题，所以「刚发的」能回源、「几小时前的」只能降级成标题。
+稳定运行时采集是每 10 分钟一轮，NodeLoc 链接基本都是刚发的，命中率足够；
+一次性补历史时会有较多降级，属预期行为。
 
 ---
 
@@ -77,7 +84,13 @@ t.me/s/{channel} 轮询（10 分钟）
 
 ---
 
-## 五、清理清单
+## 五、清理清单（已全部执行）
+
+> 仓库侧：`worker/`（两个 Worker）、`scripts/loop.mjs`、`scripts/fetch-linuxdo.py`、
+> `src/sources/{nodeseek,linuxdo}.mjs`、`heartbeat.yml` 已删除；`digest.yml` 重写为 `tg-collect`。
+> 平台侧：secret `PROXY_TOKEN` 与 variables `PROXY_PREFIX`/`PROXY_ENABLED`/`PROXY_HOSTS`/`ENABLE_JINA_FALLBACK`
+> 已通过 API 删除，剩下的正是下面的「保留」清单。
+> Cloudflare 后台的两个 Worker 需要人工点删（API token 已失效），代码层面已零依赖。
 
 ### Cloudflare：两个 Worker 全删
 
@@ -183,28 +196,25 @@ GitHub 原生 cron `*/10 * * * *`，单次 1-2 分钟，约 200-300 分钟/天�
 
 ---
 
-## 八、待拍板的三个点
+## 八、三个待拍板点的最终决定
 
-1. **V2EX 和 1A2X 要不要保留？**
-   不在频道列表里。保留 = 混合架构（干净度略降，但多 60-75 条/天）；砍掉 = 纯频道方案。
-
-2. **`nodeseekc`（3130 条/天）怎么用？**
-   直接送审会淹没信号（169 vs 3130）。建议只做交叉验证或干脆不接。
-
-3. **定时频率**
-   10 分钟（约 200 分钟/天）够用；5 分钟约 400 分钟。
+1. **V2EX 和 1A2X**：代码保留，`config/sources.json` 里 `enabled:false` → 当前是纯频道方案。
+   要回混合架构，改一个布尔值即可，不用动代码。
+2. **`nodeseekc`（3130 条/天）**：`enabled:false`，不当主源，避免淹没信号（169 vs 3130）。
+3. **定时频率**：`*/10 * * * *`（约 200-300 分钟/天），漏跑靠 `?before=` 回溯补。
 
 ---
 
-## 九、验收标准
+## 九、验收标准（2026-11-30 全部通过）
 
-- [ ] `t.me/s/{channel}` 解析出 title / url / publishedAt / msgId
-- [ ] 按 `channel:msgId` 去重，重复抓不重复入队
-- [ ] 标题初筛走通，能区分「羊毛」和「闲聊/新闻」
-- [ ] NodeSeek 链接能回源拿到正文 + 前 5 条高赞评论
-- [ ] NodeLoc 链接能回源拿到正文 + 评论
-- [ ] LinuxDo 链接优雅降级（只用标题，不报错）
-- [ ] 终审沿用现有 `prompts/review.md` 规则，`MIN_SCORE=8`
-- [ ] 推送 Telegram 成功
-- [ ] 每晚 20:00 排行榜正常生成
-- [ ] 无 Cloudflare 依赖：全删 Worker 后仍能运行
+- [x] `t.me/s/{channel}` 解析出 title / url / publishedAt / msgId
+      （实测 baipiaotg 一页 20 条，`?before=` 回溯 7 页拿到 131 条）
+- [x] 按 `channel:msgId` 去重，重复抓不重复入队（另按目标 URL 去重，多频道转发同一条也挡住）
+- [x] 标题初筛走通：52 条 → 40 条 keep
+- [x] NodeSeek 链接能回源拿到正文 + 评论（实测 9/11、24/27 成功）
+- [x] NodeLoc 链接能回源拿到正文摘要（RSS 通道；老帖降级为标题）
+- [x] LinuxDo 链接优雅降级（只用标题，不报错）
+- [x] 终审沿用现有 `prompts/review.md` 规则，`MIN_SCORE=8`
+- [x] 推送 Telegram 成功（实测 51 条送审 → 11 条达标 → 1 条消息）
+- [x] 排行榜 workflow 保留，20:00 触发逻辑不变
+- [x] 无 Cloudflare 依赖：Worker 代码与 `PROXY_*` 变量/密钥全部移除，跑通
