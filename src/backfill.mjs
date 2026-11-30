@@ -1,15 +1,15 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fetchDiscourseTopic } from './sources/discourse.mjs';
+import { fetchDiscourseTopic, fetchDiscourseTopicHtml } from './sources/discourse.mjs';
 import { sleep } from './lib/http.mjs';
 
 /**
  * 回源：频道消息只有标题，正文和评论要回原帖补。
  *
- * 三种来源站的现实情况（2026-11 实测，别重复调研）：
+ * 三种来源站的现实情况（2026-11-30 实测，别重复调研）：
  *   NodeSeek  ✅ 正文 + 评论 —— 需要 TLS 指纹，走 scripts/fetch-nodeseek.py（curl_cffi）
- *   NodeLoc   ✅ 正文 + 评论 —— Discourse 的 /t/{id}.json 直接给
+ *   NodeLoc   ✅ 正文 + 评论 —— /t/{id}.json 已被站点关掉（404），改抓服务端渲染的 HTML
  *   LinuxDo   ❌ 403 挑战 + 429 限流，四种办法全试过，只能优雅降级成"只有标题"
  *
  * 回源量从 v1 的 900 次/天降到 20-30 次/天：只有初筛 keep 的才回源。
@@ -114,24 +114,37 @@ export async function backfillItems(items, { log = () => {} } = {}) {
     }
   }
 
-  // ---- NodeLoc：Discourse JSON，串行 + 间隔，别把小站打疼 ----
+  // ---- NodeLoc：HTML 优先（JSON 接口已关），串行 + 间隔，别把小站打疼 ----
   for (const item of nodeloc) {
     const o = originOf(item.url);
-    if (!o.topicId) {
-      item.backfill = 'failed';
-      continue;
-    }
+    let detail = null;
+    let err = null;
+
     try {
-      const d = await fetchDiscourseTopic(`https://${o.host}`, o.topicId);
-      item.text = d.text || item.summary || '';
-      item.replies = d.replies ?? [];
-      if (d.views || d.opLikes) item.stats = `${d.views} 浏览 / ${d.opLikes} 赞`;
-      item.backfill = d.text ? 'ok' : 'failed';
-      log(`  · NodeLoc #${o.topicId} 回源成功（正文 ${item.text.length} 字 / 评论 ${item.replies.length} 条）`);
-    } catch (err) {
+      detail = await fetchDiscourseTopicHtml(item.url);
+    } catch (e1) {
+      err = e1;
+      // 少数站点（Discourse 默认配置）HTML 需要登录但 JSON 开放，留一条退路
+      if (o.topicId) {
+        try {
+          const origin = new URL(item.url).origin;
+          detail = await fetchDiscourseTopic(origin, o.topicId);
+        } catch (e2) {
+          err = e2;
+        }
+      }
+    }
+
+    if (detail && detail.text) {
+      item.text = detail.text;
+      item.replies = detail.replies ?? [];
+      if (detail.views || detail.opLikes) item.stats = `${detail.views} 浏览 / ${detail.opLikes} 赞`;
+      item.backfill = 'ok';
+      log(`  · NodeLoc #${o.topicId ?? '?'} 回源成功（正文 ${item.text.length} 字 / 评论 ${item.replies.length} 条）`);
+    } else {
       item.backfill = 'failed';
       item.text = item.summary ?? '';
-      log(`  · NodeLoc #${o.topicId} 回源失败：${err.message.slice(0, 100)}`);
+      log(`  · NodeLoc #${o.topicId ?? '?'} 回源失败：${String(err?.message ?? '无正文').slice(0, 100)}`);
     }
     await sleep(800);
   }

@@ -6,9 +6,9 @@
       "adapter": "tg",
       "channel": "baipiaotg",
       "enabled": true,
-      "maxPages": 5,
+      "maxPages": 10,
       "lookbackHours": 24,
-      "note": "主力源：7.4K 订阅、日更约 169 条，ns / nodeloc / linux.do 羊毛帖 + 原帖链接"
+      "note": "主力源：7.4K 订阅、日更约 169 条，ns / nodeloc / linux.do 羊毛帖 + 原帖链接。一页 20 条，10 页≈一天的量，断更一天也能一次补回"
     },
     {
       "id": "wzxylh",

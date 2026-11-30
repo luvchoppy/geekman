@@ -1,5 +1,5 @@
-import { requestJson } from '../lib/http.mjs';
-import { excerpt, pick, toISO, tagList } from '../lib/parse.mjs';
+import { requestJson, requestText } from '../lib/http.mjs';
+import { excerpt, pick, stripHtml, toISO, tagList } from '../lib/parse.mjs';
 
 /**
  * Discourse 站点适配器（NodeLoc / LinuxDo 都是这套程序）。
@@ -7,14 +7,79 @@ import { excerpt, pick, toISO, tagList } from '../lib/parse.mjs';
  * 详情：GET {base}/t/{id}.json  -> post_stream.posts[]（第 1 条是楼主，其余是回复，带 like_count）
  *
  * v2 里列表模式基本不再用（列表由 TG 频道提供），但详情模式是 NodeLoc 的回源通道，
- * 所以这个文件保留，只是多了 fetchDiscourseTopic() 供 backfill.mjs 直接按 id 取正文。
+ * 所以这个文件保留，并且多了一条 HTML 回退：
+ * **NodeLoc 已经把 /t/{id}.json 关掉了**（2026-11-30 实测：HTML 200 / JSON 404「这个主题不存在」），
+ * 所以回源优先走 HTML 解析，JSON 只当备用。
  */
 
 const MAX_REPLIES = 5;
 
+/** 从一段 HTML 里截出第一个 class 含 cooked 的 div 的内容（要按 div 深度配对，正文里常有嵌套 div） */
+function extractCooked(html) {
+  const open = html.match(/<div[^>]*class="[^"]*\bcooked\b[^"]*"[^>]*>/i);
+  if (!open) return '';
+  const start = open.index + open[0].length;
+  const re = /<div\b[^>]*>|<\/div>/gi;
+  re.lastIndex = start;
+  let depth = 1;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[0].startsWith('</')) {
+      depth -= 1;
+      if (depth === 0) return html.slice(start, m.index);
+    } else {
+      depth += 1;
+    }
+  }
+  return html.slice(start);
+}
+
 /**
- * 按 topic id 取一个帖子的正文 + 高赞回复。
- * 失败抛错，调用方负责降级成"只有标题"。
+ * 解析 Discourse 的帖子 HTML（服务端渲染版）。
+ * 楼主是 <div id="post_1">，回复是 <article id="post_N">，都带 data-username。
+ */
+export function parseDiscourseTopicHtml(html) {
+  const titleRaw = html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+  const title = stripHtml(titleRaw).replace(/\s*-\s*[^-]+$/, '').trim();
+
+  const marks = [...html.matchAll(/<(?:article|div)\b[^>]*\bid="post_(\d+)"[^>]*>/gi)];
+  const posts = marks.map((m, i) => {
+    const start = m.index + m[0].length;
+    const end = i + 1 < marks.length ? marks[i + 1].index : html.length;
+    const chunk = html.slice(start, end);
+    const author = m[0].match(/data-username="([^"]+)"/i)?.[1];
+    const likeText = chunk.match(/like-count[^>]*>([\s\S]{0,160}?)<\/(?:a|button)>/i)?.[1] ?? '';
+    const likes = Number((stripHtml(likeText).match(/\d+/) ?? ['0'])[0]);
+    return { author, text: stripHtml(extractCooked(chunk)), likes };
+  }).filter((p) => p.text);
+
+  const views = Number(html.match(/content="UserPageVisits:(\d+)"/i)?.[1] ?? 0);
+
+  return {
+    title,
+    text: excerpt(posts[0]?.text ?? '', 1500),
+    replies: posts
+      .slice(1)
+      .map((p) => ({ author: p.author ?? '?', text: excerpt(p.text, 220), likes: p.likes }))
+      .sort((a, b) => b.likes - a.likes)
+      .slice(0, MAX_REPLIES),
+    opLikes: posts[0]?.likes ?? 0,
+    views,
+  };
+}
+
+/** 直接抓帖子 HTML 页并解析（NodeLoc 现在只能这么拿正文） */
+export async function fetchDiscourseTopicHtml(pageUrl) {
+  const html = await requestText(pageUrl, { timeout: 25000, retries: 1 });
+  if (/这个主题不存在|主题不存在/.test(html.slice(0, 4000))) throw new Error('主题不存在（404 页）');
+  const parsed = parseDiscourseTopicHtml(html);
+  if (!parsed.text) throw new Error('HTML 里没解析出正文');
+  return parsed;
+}
+
+/**
+ * 按 topic id 取一个帖子的正文 + 高赞回复（JSON 接口）。
+ * 失败抛错，调用方负责降级。
  */
 export async function fetchDiscourseTopic(baseUrl, topicId) {
   const base = String(baseUrl).replace(/\/$/, '');

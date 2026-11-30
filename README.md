@@ -65,7 +65,7 @@ tg-collect（每 10 分钟）                        tg-review（每 15 分钟 +
 | 来源站 | 正文 | 评论 | 实现 |
 |---|---|---|---|
 | NodeSeek | ✅ | ✅ | `curl_cffi`（`scripts/fetch-nodeseek.py`）+ `.post-content` |
-| NodeLoc | ✅ | ✅ | Discourse `/t/{id}.json` 的 `post_stream.posts` |
+| NodeLoc | ✅ | ✅ | 服务端渲染的 HTML，`.cooked` 正文 + `article#post_N` 回复（`/t/{id}.json` 站点已关，404） |
 | LinuxDo | ❌ | ❌ | 403 挑战 + 429 限流，四种办法（直连/RSS/jina/curl_cffi）全试过 |
 
 LinuxDo 的补救：它出现在 `baipiaotg` 里说明频道主已人工筛过一轮，且羊毛帖标题通常写得直白，
@@ -160,6 +160,7 @@ src/lib/http.mjs                带重试/超时的 fetch
 src/sources/discourse.mjs       NodeLoc 回源通道（+ 可选的 Discourse 列表适配器）
 scripts/fetch-nodeseek.py       NodeSeek 正文回源（curl_cffi，读 stdin 的 URL 数组）
 scripts/probe-tg.mjs            频道解析体检
+scripts/probe-backfill.mjs      回源体检（给一个原帖 URL，看正文/评论拿不拿得到）
 config/sources.json             频道开关、回溯页数、可选直抓源
 prompts/screen.md               初筛提示词（高召回）
 prompts/review.md               终审提示词（精度优先，广告/交易/水贴规则都在这里）
@@ -181,7 +182,8 @@ docs/plan-v2.md                 v2 设计文档
 **NodeSeek 正文抓不到**：runner IP 被 Cloudflare 限流。回源失败不阻塞流程，
 那批消息降级成「只有标题」进终审；下一次运行换 IP 就好了。
 
-**NodeLoc 回源 429**：Discourse 对小站有速率限制，`backfill.mjs` 里每条之间留了 800ms。
+**NodeLoc 回源拿到 404**：站点把 `/t/{id}.json` 关了（2026-11-30 起），代码走 HTML 解析；
+真要排查就用 `probe-tg` 的 `url` 输入跑一次回源体检。Discourse 对小站有速率限制，`backfill.mjs` 里每条之间留了 800ms。
 
 **想加频道**：`config/sources.json` 里加一条 `{"id": "频道名", "adapter": "tg", "enabled": true}`，
 `id` 就是 `t.me/s/` 后面的那串。先跑 `node scripts/probe-tg.mjs 频道名` 确认能解析。

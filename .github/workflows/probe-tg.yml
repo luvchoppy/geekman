@@ -1,13 +1,19 @@
 name: probe-tg
 
-# 临时工具：在 runner 上跑一次 TG 频道解析，确认 t.me/s/ 的 DOM 结构还有效。
-# 频道改版、或怀疑"今天怎么一条都没抓到"时手动点一下。
+# 临时工具：在 runner 上验证抓取/回源通道是否还活着。
+#   channel 留空 + url 留空  → 跑 config 里所有启用的频道，确认 t.me/s/ 的 DOM 还认得出来
+#   channel 填频道名         → 只跑一个频道
+#   url 填原帖地址           → 只跑回源体检（NodeSeek / NodeLoc / LinuxDo）
 
 on:
   workflow_dispatch:
     inputs:
       channel:
-        description: '频道名（留空跑 config 里所有启用的频道）'
+        description: '频道名（留空跑全部启用的频道）'
+        required: false
+        default: ''
+      url:
+        description: '原帖地址（填了就只跑回源体检，忽略 channel）'
         required: false
         default: ''
 
@@ -21,5 +27,20 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
 
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+
+      - name: 安装回源依赖
+        run: pip install --quiet curl_cffi beautifulsoup4 lxml
+
       - name: 解析频道
+        if: ${{ inputs.url == '' }}
+        env:
+          PYTHON: python3
         run: node scripts/probe-tg.mjs ${{ inputs.channel }}
+
+      - name: 回源体检
+        if: ${{ inputs.url != '' }}
+        env:
+          PYTHON: python3
+        run: node scripts/probe-backfill.mjs "${{ inputs.url }}"
