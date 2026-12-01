@@ -51,13 +51,23 @@
       "note": "日更约 1 条，开源工具为主，偶发 VPS 优惠；信号太少，默认关"
     },
     {
+      "id": "v2ex_hot",
+      "name": "V2EX 最热主题",
+      "adapter": "tg",
+      "channel": "v2ex_hot",
+      "enabled": true,
+      "maxPages": 3,
+      "lookbackHours": 72,
+      "note": "V2EX 热帖（RSS 推送型频道，5.75K 订阅、约 13 条/天）。用它替代直抓 /api/topics/latest.json：只取热门，不要全量。正文由 backfill 走 V2EX 的 show.json 回源"
+    },
+    {
       "id": "v2ex",
       "name": "V2EX",
       "adapter": "v2ex",
-      "enabled": true,
+      "enabled": false,
       "baseUrl": "https://www.v2ex.com",
       "windowHours": 24,
-      "note": "直抓：/api/topics/latest.json 一次给 44 条带正文，无需回源、不进初筛，直接排队给终审。API 限流 600 次/小时，我们是 4 次/小时"
+      "note": "直抓全量新帖（44 条/次）。已改用 @v2ex_hot 频道版（只取热门），这里留作备用；v2ex 的回源逻辑仍在 backfill.mjs 里"
     },
     {
       "id": "1a2x",

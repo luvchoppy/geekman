@@ -1,0 +1,26 @@
+name: bot-audit
+
+# Bot 体检（只读）：
+#   getMe / getWebhookInfo / getMyCommands / getMyDescription
+# 不调用 getUpdates —— 那个会抢走正在轮询的 bot 的待处理消息。
+# token 全部来自 secrets，不在 workflow 输入里出现（本仓库是公开的，输入会进日志）。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+
+      - name: 体检
+        env:
+          BOT_TOKEN_A: ${{ secrets.BOT_TOKEN_A }}
+          BOT_TOKEN_B: ${{ secrets.BOT_TOKEN_B }}
+          PIPELINE_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+        run: node scripts/probe-bot.mjs

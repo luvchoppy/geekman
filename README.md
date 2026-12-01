@@ -57,12 +57,15 @@ tg-collect（链式续跑，每轮约 15 分钟）            tg-review（每 15
 | `zrj96` | zrj766的频道 | 17.9K | ~36 | 黑五优惠 + 开源工具 + VPS 测评 | ✅ |
 | `nodeseekc` | NodeSeek官方频道 | 42.1K | ~3130 | 全站新帖标题流，直接送审会淹没信号（169 vs 3130） | ❌ |
 | `geekshare` | 极客分享 | 65.9K | ~1 | 开源工具为主，信号太少 | ❌ |
-| **V2EX（直抓）** | — | — | ~44 条/2h | `/api/topics/latest.json` 带正文，**跳过初筛直接排队** | ✅ |
-| **1A2X（直抓）** | — | — | ~100/天 | Flarum `/rss.xml` 带摘要 + 板块，闲聊多，靠终审过滤 | ✅ |
+| **V2EX 最热主题（`v2ex_hot`）** | 5.75K | ~13 | V2EX 热帖，替代直抓全量：只要热门 | ✅ |
+| `1a2x`（直抓 RSS） | — | ~100/天 | Flarum `/rss.xml` 带摘要 + 板块，闲聊多，靠终审过滤 | ✅ |
+| `v2ex`（直抓 API） | — | 44 条/次 | 全量新帖版，已被 `v2ex_hot` 取代，留作备用 | ❌ |
 
 开关都在 `config/sources.json`，改 `enabled` 即可，不用改代码。
 频道（`adapter: tg`）要走「初筛 → 回源」；论坛直抓源（`v2ex` / `rss`）列表里就带正文，
 所以**跳初筛、跳回源**，直接进队列交给终审——想加别的论坛，照着这两条配置抄即可。
+`v2ex_hot` 这类"只给标题的频道"会通过 `backfill.mjs` 的 V2EX 分支
+（`/api/topics/show.json?id=`）把正文补回来。
 
 ---
 
@@ -74,6 +77,7 @@ tg-collect（链式续跑，每轮约 15 分钟）            tg-review（每 15
 |---|---|---|---|
 | NodeSeek | ✅ | ✅ | `curl_cffi`（`scripts/fetch-nodeseek.py`）+ `.post-content` |
 | NodeLoc | ✅ 摘要 | ❌ | 站点把 `/t/{id}.json` 关成 404、匿名 HTML 是 Ember 的 JS 壳（Googlebot UA 也一样），但 `/latest.rss` 是开的：一个请求拿到「标题 + 正文摘要」，拿不到再退 HTML/JSON |
+| V2EX | ✅ | ❌ | 频道 `@v2ex_hot` 只给标题，正文走 `/api/topics/show.json?id={id}` |
 | LinuxDo | ❌ | ❌ | 403 挑战 + 429 限流，四种办法（直连/RSS/jina/curl_cffi）全试过 |
 
 LinuxDo 的补救：它出现在 `baipiaotg` 里说明频道主已人工筛过一轮，且羊毛帖标题通常写得直白，
@@ -171,6 +175,7 @@ src/sources/discourse.mjs       NodeLoc 回源通道（+ 可选的 Discourse 列
 scripts/fetch-nodeseek.py       NodeSeek 正文回源（curl_cffi，读 stdin 的 URL 数组）
 scripts/probe-tg.mjs            频道解析体检
 scripts/probe-channels.mjs      频道体检/选源（订阅数、外链域名分布、条数）
+scripts/probe-bot.mjs           Bot 体检（getMe / getWebhookInfo / getMyCommands，只读不抢更新）
 scripts/probe-backfill.mjs      回源体检（给一个原帖 URL，看正文/评论拿不拿得到）
 config/sources.json             频道开关、回溯页数、可选直抓源
 prompts/screen.md               初筛提示词（高召回）

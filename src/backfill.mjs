@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fetchDiscourseTopic, fetchDiscourseTopicHtml } from './sources/discourse.mjs';
-import { requestText, sleep } from './lib/http.mjs';
+import { requestJson, requestText, sleep } from './lib/http.mjs';
+import { excerpt } from './lib/parse.mjs';
 
 /**
  * 回源：频道消息只有标题，正文和评论要回原帖补。
@@ -13,6 +14,7 @@ import { requestText, sleep } from './lib/http.mjs';
  *              （98KB 里一条帖子都没有，换 Googlebot UA 也一样）。
  *              但 /latest.rss 是开的，一个请求能拿到"标题 + 正文摘要"，
  *              拿不到时再试 HTML/JSON，最差降级成只有标题
+ *   V2EX      ✅ 正文 —— 频道只给标题，正文走 /api/topics/show.json?id={id}
  *   LinuxDo   ❌ 403 挑战 + 429 限流，四种办法全试过，只能优雅降级成"只有标题"
  *
  * 回源量从 v1 的 900 次/天降到 20-30 次/天：只有初筛 keep 的才回源。
@@ -22,6 +24,7 @@ const ORIGINS = [
   { kind: 'nodeseek', name: 'NodeSeek', hosts: ['nodeseek.com'], id: (u) => u.pathname.match(/\/post-(\d+)/)?.[1] },
   { kind: 'nodeloc', name: 'NodeLoc', hosts: ['nodeloc.com'], id: (u) => u.pathname.match(/\/t\/(?:[^/]+\/)?(\d+)/)?.[1] },
   { kind: 'linuxdo', name: 'LinuxDo', hosts: ['linux.do'], id: (u) => u.pathname.match(/\/t\/(?:[^/]+\/)?(\d+)/)?.[1] },
+  { kind: 'v2ex', name: 'V2EX', hosts: ['v2ex.com'], id: (u) => u.pathname.match(/\/t\/(\d+)/)?.[1] },
 ];
 
 /** 判定一个链接属于哪个来源站 */
@@ -145,6 +148,7 @@ function runNodeseekBackfill(urls, { log = () => {}, timeoutMs = 240000 } = {}) 
 export async function backfillItems(items, { log = () => {} } = {}) {
   const nodeseek = [];
   const nodeloc = [];
+  const v2ex = [];
 
   for (const item of items) {
     const target = pickTarget(item);
@@ -155,6 +159,7 @@ export async function backfillItems(items, { log = () => {} } = {}) {
 
     if (o.kind === 'nodeseek') nodeseek.push(item);
     else if (o.kind === 'nodeloc') nodeloc.push(item);
+    else if (o.kind === 'v2ex') v2ex.push(item);
     else if (o.kind === 'linuxdo') {
       item.backfill = 'skipped';
       item.text = item.summary ?? '';
@@ -163,6 +168,35 @@ export async function backfillItems(items, { log = () => {} } = {}) {
       item.backfill = 'skipped';
       item.text = item.summary ?? '';
     }
+  }
+
+  // ---- V2EX：单帖接口直接给正文（频道 @v2ex_hot 只给标题，正文靠这一步） ----
+  for (const item of v2ex) {
+    const o = originOf(item.url);
+    if (!o.topicId) {
+      item.backfill = 'failed';
+      item.text = item.summary ?? '';
+      continue;
+    }
+    try {
+      const data = await requestJson(`https://www.v2ex.com/api/topics/show.json?id=${o.topicId}`, {
+        timeout: 20000,
+        retries: 1,
+      });
+      const t = Array.isArray(data) ? data[0] : null;
+      const text = excerpt(t?.content_rendered || t?.content || '', 1500);
+      item.text = text || item.summary || '';
+      item.replies = [];
+      if (t?.replies) item.stats = `${t.replies} 回复`;
+      item.backfill = text ? 'ok' : 'failed';
+      item.backfillVia = 'v2ex-api';
+      log(`  · V2EX #${o.topicId} ${text ? '回源成功' : '无正文'}（${item.text.length} 字）`);
+    } catch (err) {
+      item.backfill = 'failed';
+      item.text = item.summary ?? '';
+      log(`  · V2EX #${o.topicId} 回源失败：${err.message.slice(0, 100)}`);
+    }
+    await sleep(800);
   }
 
   // ---- NodeLoc：RSS 摘要 → HTML → JSON，串行 + 间隔，别把小站打疼 ----
