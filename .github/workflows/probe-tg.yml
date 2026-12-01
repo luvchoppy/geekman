@@ -1,19 +1,24 @@
 name: probe-tg
 
-# 临时工具：在 runner 上验证抓取/回源通道是否还活着。
-#   channel 留空 + url 留空  → 跑 config 里所有启用的频道，确认 t.me/s/ 的 DOM 还认得出来
-#   channel 填频道名         → 只跑一个频道
-#   url 填原帖地址           → 只跑回源体检（NodeSeek / NodeLoc / LinuxDo）
+# 临时工具：在 runner 上验证抓取/回源/选源。
+#   channels 填 "a,b,c"      → 频道体检（订阅数、外链域名分布、条数），用来决定接不接某个频道
+#   url 填原帖地址            → 只跑回源体检（NodeSeek / NodeLoc / LinuxDo）
+#   channel 填频道名          → 只跑一个频道的解析体检
+#   全留空                    → 跑 config 里所有启用的频道
 
 on:
   workflow_dispatch:
     inputs:
+      channels:
+        description: '多个频道体检（逗号分隔，例如 v2ex_hot,v2exc,baipiaotg）'
+        required: false
+        default: ''
       channel:
-        description: '频道名（留空跑全部启用的频道）'
+        description: '单个频道解析体检（留空跳过）'
         required: false
         default: ''
       url:
-        description: '原帖地址（填了就只跑回源体检，忽略 channel）'
+        description: '原帖地址（填了就只跑回源体检，忽略上面两项）'
         required: false
         default: ''
 
@@ -33,8 +38,14 @@ jobs:
       - name: 安装回源依赖
         run: pip install --quiet curl_cffi beautifulsoup4 lxml
 
-      - name: 解析频道
-        if: ${{ inputs.url == '' }}
+      - name: 频道体检（多个）
+        if: ${{ inputs.channels != '' }}
+        env:
+          PYTHON: python3
+        run: node scripts/probe-channels.mjs "${{ inputs.channels }}"
+
+      - name: 解析频道（单个）
+        if: ${{ inputs.channels == '' && inputs.url == '' }}
         env:
           PYTHON: python3
         run: node scripts/probe-tg.mjs ${{ inputs.channel }}

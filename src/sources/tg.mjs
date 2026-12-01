@@ -152,6 +152,8 @@ export async function fetchTg(source, ctx = {}) {
   let before = null;
   let pages = 0;
   let title = source.name ?? channel;
+  let subscribers;
+  let about = '';
 
   while (pages < maxPages) {
     const url = `${TG}/s/${channel}${before ? `?before=${before}` : ''}`;
@@ -162,6 +164,8 @@ export async function fetchTg(source, ctx = {}) {
     if (pages === 1) {
       const t = cleanText(html.match(/class="tgme_channel_info_header_title"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? '');
       if (t) title = t;
+      subscribers = html.match(/class="counter_value">([^<]+)<\/span>\s*<span class="counter_type">subscribers?/i)?.[1]?.trim();
+      about = cleanText(html.match(/class="tgme_channel_info_description"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? '').slice(0, 200);
     }
 
     const msgs = parseChannel(html, channel);
@@ -210,6 +214,6 @@ export async function fetchTg(source, ctx = {}) {
       stats: m.views ? `${m.views} 阅读` : undefined,
       channel,
     })),
-    stats: { pages, total: all.length },
+    stats: { pages, total: all.length, subscribers, about },
   };
 }

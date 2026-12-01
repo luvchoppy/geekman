@@ -54,21 +54,21 @@
       "id": "v2ex",
       "name": "V2EX",
       "adapter": "v2ex",
-      "enabled": false,
+      "enabled": true,
       "baseUrl": "https://www.v2ex.com",
       "windowHours": 24,
-      "note": "直抓兜底（v1 遗留）。纯频道方案下默认关，多 60 条/天但混合架构干净度略降"
+      "note": "直抓：/api/topics/latest.json 一次给 44 条带正文，无需回源、不进初筛，直接排队给终审。API 限流 600 次/小时，我们是 4 次/小时"
     },
     {
       "id": "1a2x",
       "name": "1A2X",
       "adapter": "rss",
-      "enabled": false,
+      "enabled": true,
       "baseUrl": "https://1a2x.com",
       "feedUrl": "https://1a2x.com/rss.xml",
       "windowHours": 24,
       "fetchDetail": false,
-      "note": "直抓兜底（v1 遗留）。默认关"
+      "note": "直抓：Flarum 的 RSS 带 title + description + category，一天约 100+ 条，多数是闲聊，靠终审过滤"
     }
   ]
 }
