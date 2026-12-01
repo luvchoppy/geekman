@@ -235,8 +235,9 @@ async function main() {
   const body = lines.join('\n');
   log('生成排行榜，' + picks.length + ' 条');
 
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
+  // 排行榜用独立的 bot（默认回落到推送 bot）：速递和日榜分两个机器人发出，读者一眼能分清
+  const token = process.env.RANK_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.RANK_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
   if (token && chatId) {
     for (const part of chunk(body)) {
       await sendTelegram(part, { token, chatId, log });

@@ -11,6 +11,8 @@
  * token 从环境变量读，永不打印；Actions 会自动把 secret 值打成 ***。
  */
 const API = 'https://api.telegram.org';
+const SEND_TEST = process.env.SEND_TEST === '1';
+const SEND_TO = process.env.SEND_TO;
 const BOTS = [
   { label: 'A', token: process.env.BOT_TOKEN_A },
   { label: 'B', token: process.env.BOT_TOKEN_B },
@@ -65,6 +67,21 @@ for (const bot of BOTS) {
     const short = await call(bot.token, 'getMyShortDescription');
     if (short.ok && short.result?.short_description) {
       console.log(`[短简介] ${short.result.short_description.replace(/\s+/g, ' ').slice(0, 160)}`);
+    }
+
+    // 只发一条测试消息（不读更新），用来确认 token 有效 + 这个 bot 能不能私聊到你
+    if (SEND_TEST && SEND_TO) {
+      const sent = await call(bot.token, 'sendMessage', {
+        chat_id: SEND_TO,
+        text: `🔔 体检：我是 ${u.first_name}（@${u.username}），推送通道已通。`,
+        disable_notification: true,
+        link_preview_options: { is_disabled: true },
+      });
+      console.log(
+        sent.ok
+          ? `[测试发送] ok message_id=${sent.result?.message_id}`
+          : `[测试发送] 失败 ${sent.status} ${sent.description ?? ''}`,
+      );
     }
   } catch (err) {
     console.log(`请求异常：${err.message.slice(0, 160)}`);

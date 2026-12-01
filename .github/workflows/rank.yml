@@ -43,6 +43,9 @@ jobs:
 
       - name: 生成排行榜
         env:
+          # 日榜单独用一个 bot（@zuizhidehao_bot「最值得薅」），速递用另一个（@luoxuanyu_bot）
+          RANK_BOT_TOKEN: ${{ secrets.RANK_BOT_TOKEN }}
+          RANK_CHAT_ID: ${{ vars.TG_CHAT_ID || '6867015060' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TG_CHAT_ID || '6867015060' }}
           REVIEW_BASE_URL: ${{ vars.REVIEW_BASE_URL || 'https://napi.luvz.top/v1' }}

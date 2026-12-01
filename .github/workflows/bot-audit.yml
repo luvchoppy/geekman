@@ -7,6 +7,13 @@ name: bot-audit
 
 on:
   workflow_dispatch:
+    inputs:
+      send_test:
+        description: '1=给下面这个 chat 各发一条测试消息（只发不读更新）'
+        default: '0'
+      send_to:
+        description: '测试消息发到哪个 chat id'
+        default: '6867015060'
 
 jobs:
   audit:
@@ -23,4 +30,6 @@ jobs:
           BOT_TOKEN_A: ${{ secrets.BOT_TOKEN_A }}
           BOT_TOKEN_B: ${{ secrets.BOT_TOKEN_B }}
           PIPELINE_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          SEND_TEST: ${{ inputs.send_test || '0' }}
+          SEND_TO: ${{ inputs.send_to || '6867015060' }}
         run: node scripts/probe-bot.mjs
