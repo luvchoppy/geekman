@@ -58,6 +58,7 @@
       "enabled": true,
       "maxPages": 3,
       "lookbackHours": 72,
+      "titlePrefix": "V2EX-最热主题",
       "note": "V2EX 热帖（RSS 推送型频道，5.75K 订阅、约 13 条/天）。用它替代直抓 /api/topics/latest.json：只取热门，不要全量。正文由 backfill 走 V2EX 的 show.json 回源"
     },
     {

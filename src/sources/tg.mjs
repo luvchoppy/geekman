@@ -198,13 +198,21 @@ export async function fetchTg(source, ctx = {}) {
     return Number.isNaN(ts) || ts >= cutoff;
   });
 
+  const prefix = source.titlePrefix ? new RegExp(`^${escapeRe(source.titlePrefix)}\\s*`, 'i') : null;
+  const tidy = (t = '') => {
+    let s = prefix ? t.replace(prefix, '') : t;
+    // RSS 转发型频道常在标题尾巴挂 "Telegraph | source (author: xxx)"，进推送前清掉
+    s = s.replace(/\s+Telegraph\s*\|\s*source\s*\([^)]*\)\s*$/i, '');
+    return s.trim() || t;
+  };
+
   return {
     title,
     items: fresh.map((m) => ({
       sourceId: source.id,
       sourceName: title,
       id: m.id,
-      title: m.title,
+      title: tidy(m.title),
       url: m.url,
       permalink: m.permalink,
       createdAt: m.createdAt,
@@ -217,3 +225,5 @@ export async function fetchTg(source, ctx = {}) {
     stats: { pages, total: all.length, subscribers, about },
   };
 }
+
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
