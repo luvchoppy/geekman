@@ -553,3 +553,4 @@
 {"key":"1a2x:1928","sourceId":"1a2x","id":"1928","title":"谷歌的学生优惠又续了一年","keep":false,"score":6,"tags":["学生优惠"],"why":"提到谷歌学生优惠续期，但没给领取路径","at":1796651413308}
 {"key":"1a2x:1927","sourceId":"1a2x","id":"1927","title":"下雪天，你们还去健身房吗","keep":false,"score":0,"tags":[],"why":"雪天健身闲聊，与白嫖无关","at":1796651413308}
 {"key":"baipiaotg:79924","sourceId":"baipiaotg","id":"79924","title":"抽ATT家宽 https://www.nodeseek.com/post-1113507-1","keep":false,"score":0,"tags":["抽奖","宽带"],"why":"仅标题称抽宽带，无细则和验证，无法确认能领","at":1796652373700}
+{"key":"baipiaotg:79927","sourceId":"baipiaotg","id":"79927","title":"白嫖一周grok bot https://linux.do/t/topic/3319005","keep":true,"score":8,"tags":["白嫖","AI"],"why":"有免费一周 Grok Bot 的领取链接，但缺少步骤和有效期说明","at":1796653325509}
