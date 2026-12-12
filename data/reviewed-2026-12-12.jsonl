@@ -126,3 +126,7 @@
 {"key":"baipiaotg:80544","sourceId":"baipiaotg","id":"80544","title":"免费的1G 流量卡，有效期 7 天 https://www.nodeseek.com/post-1124887-1","keep":true,"score":8,"tags":["白嫖","eSIM"],"why":"免费领 1GB eSIM 用 7 天，链接直达，但需邀请人","at":1797080611455}
 {"key":"baipiaotg:80545","sourceId":"baipiaotg","id":"80545","title":"免费7天eSim https://www.nodeseek.com/post-1124886-1","keep":true,"score":8,"tags":["白嫖","eSIM"],"why":"限量 400 张的免费 7 天 1GB eSIM，入口明确，未见验证","at":1797080611455}
 {"key":"1a2x:2167","sourceId":"1a2x","id":"2167","title":"免费ESIM","keep":false,"score":0,"tags":[],"why":"正文仅一张图，无领取路径，标题党","at":1797080611455}
+{"key":"baipiaotg:80546","sourceId":"baipiaotg","id":"80546","title":"Gemini for Business 5 Seats 免费 1 个月 留档 https://www.nodeseek.com/post-1124917-1","keep":true,"score":8,"tags":["白嫖","试用","Gemini"],"why":"可免费领1个月5席位，需自有域名，注意自动续费","at":1797081573378}
+{"key":"baipiaotg:80547","sourceId":"baipiaotg","id":"80547","title":"【白嫖】天翼云电脑白嫖全流程--文字版 https://linux.do/t/topic/3350168","keep":false,"score":0,"tags":[],"why":"正文只有链接无具体步骤，无法直接操作","at":1797081573378}
+{"key":"wzxylh:676","sourceId":"wzxylh","id":"676","title":"如果是想领取 Google 提供的免费模型使用额度，建议不要从 AI Studio 入口领取，因为那边需要先预充值才能使用。 正确的领取方式是：前往 Google Developer Program 的权益页面领取赠金，额度会直接进入普通 GCP 后付费账户。之后通过 Vertex AI API 调用模型，产生的费用可以直接用这笔赠金抵扣，不需要自己先充值。 #GCP","keep":true,"score":9,"tags":["白嫖","API额度","避坑"],"why":"从Developer Program领赠金抵扣GCP，免预充值","at":1797081573378}
+{"key":"1a2x:2169","sourceId":"1a2x","id":"2169","title":"互助dd 一天内回复 助力码：MKUQBMZZZH","keep":false,"score":0,"tags":[],"why":"拉人互助助力码，与省钱无关","at":1797081573378}
