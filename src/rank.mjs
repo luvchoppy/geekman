@@ -112,7 +112,9 @@ const PROMPT = `你是「白嫖情报」的终审编辑。下面是今天已经�
 {{ITEMS}}`;
 
 async function main() {
-  const day = dayKey();
+  // RANK_DAY 可手动指定补哪一天（YYYY-MM-DD，北京时间）；默认今天
+  const day = process.env.RANK_DAY || dayKey();
+  log('目标日期：' + day + (process.env.RANK_DAY ? '（RANK_DAY 指定）' : ''));
 
   // 幂等：同一天只生成一次。Worker 和 GitHub 原生 cron 都可能触发，
   // 不拦一下会重复推送到 Telegram。手动重跑设 FORCE_RANK=1。
@@ -238,6 +240,7 @@ async function main() {
   // 排行榜用独立的 bot（默认回落到推送 bot）：速递和日榜分两个机器人发出，读者一眼能分清
   const token = process.env.RANK_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.RANK_CHAT_ID || process.env.TELEGRAM_CHAT_ID;
+  log('发送 bot：' + (process.env.RANK_BOT_TOKEN ? 'RANK_BOT_TOKEN（最值得薅）' : 'TELEGRAM_BOT_TOKEN（默认）'));
   if (token && chatId) {
     for (const part of chunk(body)) {
       await sendTelegram(part, { token, chatId, log });

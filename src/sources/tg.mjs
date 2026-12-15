@@ -203,6 +203,11 @@ export async function fetchTg(source, ctx = {}) {
     let s = prefix ? t.replace(prefix, '') : t;
     // RSS 转发型频道常在标题尾巴挂 "Telegraph | source (author: xxx)"，进推送前清掉
     s = s.replace(/\s+Telegraph\s*\|\s*source\s*\([^)]*\)\s*$/i, '');
+    // 频道消息里标题后面常直接跟原帖 URL（实测占 6 成），链接已经单独存在 url 字段里，
+    // 标题里再留一份会让推送和排行榜出现半截网址（"…Google AI Plus https://www.nodeseek.co"）
+    s = s.replace(/https?:\/\/\S+/gi, ' ');
+    // 去完链接会剩下一截分隔符/箭头，一并清掉
+    s = s.replace(/\s{2,}/g, ' ').replace(/[\s\-–—|·、,，:：→>]+$/g, '');
     return s.trim() || t;
   };
 

@@ -53,6 +53,8 @@ jobs:
           REVIEW_MODEL: ${{ vars.REVIEW_MODEL || 'deepseek-v4.1-flash-1017' }}
           REVIEW_MAX_TOKENS: ${{ vars.REVIEW_MAX_TOKENS || '16000' }}
           QQ_WEBHOOK_URL: ${{ secrets.QQ_WEBHOOK_URL }}
+          # day 用于补历史：昨天漏跑时由 review 的补偿步骤带过来（YYYY-MM-DD，北京时间）
+          RANK_DAY: ${{ github.event.inputs.day }}
           FORCE_RANK: ${{ github.event.inputs.force || '0' }}
         run: node src/rank.mjs
 

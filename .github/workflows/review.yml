@@ -22,6 +22,10 @@ on:
 
 permissions:
   contents: write
+  # 必须给 actions: write，否则下面「到点触发当日排行榜」里的 gh workflow run 会 403，
+  # 而 `|| echo 触发失败` 会把它吞掉，看起来一直是绿的（2026-12-15 复查发现的真实故障：
+  # 12-01～12-14 的排行榜全靠不靠谱的原生 cron 迟到了才跑，12-01 和 12-09 直接没有）
+  actions: write
 
 concurrency:
   group: tg-review
@@ -91,11 +95,56 @@ jobs:
       - name: 到点触发当日排行榜
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TZ: Asia/Shanghai
         run: |
           HOUR=$(date -u +%H)
+          TODAY=$(date +%F)          # TZ 已设成上海，这里就是北京时间的今天
           if [ "$HOUR" != "12" ]; then
-            echo "UTC 现在是 ${HOUR} 点，不是排行榜时间，跳过"
+            echo "UTC ${HOUR} 点，不是排行榜时间（北京 20:00 = UTC 12:00），跳过"
             exit 0
           fi
-          echo "UTC 12 点，触发排行榜"
-          gh workflow run rank.yml --repo ${{ github.repository }} --ref main || echo "触发失败（可能已有一次在排队）"
+          # 幂等：这一小时里 review 会跑好几轮，已经生成过就不重复派发
+          if [ -f "data/ranking/${TODAY}.md" ]; then
+            echo "今天的排行榜已存在（data/ranking/${TODAY}.md），跳过派发"
+            exit 0
+          fi
+          for i in 1 2 3; do
+            if gh workflow run rank.yml --repo "${{ github.repository }}" --ref main; then
+              echo "已触发排行榜（第 ${i} 次尝试）"
+              exit 0
+            fi
+            echo "第 ${i} 次触发失败，5 秒后重试"
+            sleep 5
+          done
+          echo "::error::排行榜触发失败，检查仓库 Settings → Actions → Workflow permissions 是否允许写"
+          exit 1
+
+      # 兜底：万一昨晚 20:00 那轮没成功（cron 掉线、review 队列卡住、模型挂了），
+      # 每天 UTC 01（北京 09:00）检查一次"昨天的排行榜文件在不在"，缺了就补跑。
+      # 2026-12-01 和 12-09 缺榜就是没有任何兜底造成的。
+      - name: 补齐昨日缺失的排行榜
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TZ: Asia/Shanghai
+        run: |
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" != "01" ]; then
+            echo "UTC ${HOUR} 点，只在 UTC 01（北京 09:00）做补榜检查，跳过"
+            exit 0
+          fi
+          YESTERDAY=$(date -d 'yesterday' +%F)
+          if [ -f "data/ranking/${YESTERDAY}.md" ]; then
+            echo "昨天（${YESTERDAY}）的排行榜已存在，无需补跑"
+            exit 0
+          fi
+          echo "昨天（${YESTERDAY}）缺排行榜，触发补跑"
+          for i in 1 2 3; do
+            if gh workflow run rank.yml --repo "${{ github.repository }}" --ref main -f day="${YESTERDAY}"; then
+              echo "已触发补榜（第 ${i} 次尝试）"
+              exit 0
+            fi
+            echo "第 ${i} 次补榜触发失败，5 秒后重试"
+            sleep 5
+          done
+          echo "::error::补榜触发失败"
+          exit 1
