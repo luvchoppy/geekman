@@ -14,6 +14,13 @@ on:
       send_to:
         description: '测试消息发到哪个 chat id'
         default: '6867015060'
+      check_dispatch:
+        description: '1=顺便验证 GITHUB_TOKEN 能不能派发别的 workflow（排行榜触发依赖这个）'
+        default: '0'
+
+permissions:
+  contents: read
+  actions: write   # 只是为了上面那条"验证能否派发 workflow"的探针
 
 jobs:
   audit:
@@ -33,3 +40,14 @@ jobs:
           SEND_TEST: ${{ inputs.send_test || '0' }}
           SEND_TO: ${{ inputs.send_to || '6867015060' }}
         run: node scripts/probe-bot.mjs
+
+      # 只读验证：用 GITHUB_TOKEN 派发一个不写数据的 probe-tg（频道解析体检），
+      # 证明 review.yml 里那条 `gh workflow run rank.yml` 有权限。失败会 403。
+      - name: 验证能派发 workflow
+        if: ${{ inputs.check_dispatch == '1' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run probe-tg.yml --repo "${{ github.repository }}" --ref main -f channels=baipiaotg \
+            && echo "派发成功：GITHUB_TOKEN 有 actions: write" \
+            || { echo "::error::派发失败：GITHUB_TOKEN 没有 actions: write"; exit 1; }
