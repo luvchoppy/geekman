@@ -123,3 +123,9 @@
 {"key":"baipiaotg:81081","sourceId":"baipiaotg","id":"81081","title":"国内电信话费羊毛","keep":false,"score":5,"tags":["话费"],"why":"提及电信抽话费活动，但无链接步骤且可能已过期","at":1797413285942}
 {"key":"baipiaotg:81082","sourceId":"baipiaotg","id":"81082","title":"来领免费小鸡Layerone","keep":true,"score":8,"tags":["白嫖","VPS"],"why":"用兑换码DEC5CREDIT领$5额度，可免费使用约2个月，但需要绑卡","at":1797414260230}
 {"key":"baipiaotg:81083","sourceId":"baipiaotg","id":"81083","title":"北京移动羊毛","keep":false,"score":0,"tags":[],"why":"没有提供链接和领取步骤，抽奖的中奖率也未知，因此无法确认能免费领到东西","at":1797414260230}
+{"key":"baipiaotg:81084","sourceId":"baipiaotg","id":"81084","title":"抽一个 Grok Premium（价值30刀），今晚22点开奖","keep":false,"score":0,"tags":[],"why":"仅一条抽奖链接，无细节与验证","at":1797415242613}
+{"key":"baipiaotg:81085","sourceId":"baipiaotg","id":"81085","title":"[开发者自荐] ovobrowser：永久免费的指纹浏览器，多账号隔离、窗口同步与 Local API","keep":false,"score":0,"tags":[],"why":"开发者自荐推广，非明确白嫖福利","at":1797415242613}
+{"key":"baipiaotg:81086","sourceId":"baipiaotg","id":"81086","title":"muse新注册的号只有40亿了，没的薅了！","keep":false,"score":0,"tags":[],"why":"旧额度已失效，仅抱怨，无可领路径","at":1797415242613}
+{"key":"v2ex_hot:19526","sourceId":"v2ex_hot","id":"19526","title":"家里给了 20 万创业，我抽点福利给 v 友","keep":true,"score":8,"tags":["抽奖","优惠"],"why":"抽2台Mac mini免费用一月，另有八折码","at":1797415242613}
+{"key":"1a2x:2369","sourceId":"1a2x","id":"2369","title":"yunamo可以白嫖域名，支持托管cloudflare","keep":true,"score":9,"tags":["白嫖","域名"],"why":"免费领终身域名，附优惠码和操作步骤","at":1797415242613}
+{"key":"1a2x:2368","sourceId":"1a2x","id":"2368","title":"免费永久的这么难吗？来互助","keep":false,"score":0,"tags":[],"why":"拉助力升级，属邀请拉人头","at":1797415242613}
