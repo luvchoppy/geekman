@@ -123,3 +123,8 @@
 {"key":"1a2x:2456","sourceId":"1a2x","id":"2456","title":"muse账号管够了","keep":false,"score":0,"tags":[],"why":"账号信息不明且无领取路径，无法确认可白嫖","at":1797589671304}
 {"key":"1a2x:2455","sourceId":"1a2x","id":"2455","title":"免费领取5个域名，一个域名有效期1年可续","keep":false,"score":0,"tags":[],"why":"含邀请码拉人头，按规则不予推送","at":1797589671304}
 {"key":"baipiaotg:81404","sourceId":"baipiaotg","id":"81404","title":"【送】未付款，改邮送 2台 dmit LAX.AS3.Pro.TINY 11.9","keep":false,"score":0,"tags":[],"why":"转让未付款订单，需自行付费，非白嫖","at":1797590645545}
+{"key":"baipiaotg:81405","sourceId":"baipiaotg","id":"81405","title":"【TQ】VIP Cloud 12月新免费三网精品机 1H2G：带宽升到 30Mbps","keep":true,"score":8,"tags":["白嫖","VPS"],"why":"免费机直达链接和续期规则都有，需要关注频道抢放货","at":1797591605052}
+{"key":"baipiaotg:81406","sourceId":"baipiaotg","id":"81406","title":"【抽奖】送一台 yunyoo 洛杉矶 4837 ISP（TCVM - Mini）| 明晚 21:00 开奖","keep":false,"score":4,"tags":["抽奖"],"why":"仅 1 个中奖名额，中奖率低且带 aff 链接，劝退","at":1797591605052}
+{"key":"baipiaotg:81407","sourceId":"baipiaotg","id":"81407","title":"谷歌免费送 AI PRO","keep":false,"score":3,"tags":["水贴"],"why":"只说谷歌又送 AI Pro，无领取路径，纯闲聊","at":1797591605052}
+{"key":"baipiaotg:81408","sourceId":"baipiaotg","id":"81408","title":"送一个dmit LAX.AS3.Pro.TINY 11.9","keep":false,"score":0,"tags":["交易"],"why":"转让未付款账单，属账号交易，与白嫖无关","at":1797591605052}
+{"key":"baipiaotg:81409","sourceId":"baipiaotg","id":"81409","title":"蚂蚁数科 蚂蚁集团旗下大模型平台 国产模型免费使用","keep":true,"score":8,"tags":["免费API","注册送额度"],"why":"注册链接可领 3000 积分，调用国产模型","at":1797591605052}
