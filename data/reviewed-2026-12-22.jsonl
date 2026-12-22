@@ -74,3 +74,5 @@
 {"key":"baipiaotg:81968","sourceId":"baipiaotg","id":"81968","title":"muse送66个未填码号","keep":false,"score":5,"tags":["赠送","门槛"],"why":"送的是未填邀请码账号，需白银等级蹲点抢，无评论验证，价值不明","at":1797917378221}
 {"key":"baipiaotg:81969","sourceId":"baipiaotg","id":"81969","title":"Apple送钱了","keep":false,"score":7,"tags":["优惠","充值"],"why":"App Store 充值送10%约91折，但没写领取路径和截止时间","at":1797917378221}
 {"key":"wzxylh:695","sourceId":"wzxylh","id":"695","title":"发现野草云香港服务器可以解锁 AI，挺有意思的，就买了一台 224 块的服务器，弄清楚了原理。 野草云通过自有 DNS 将 AI 服务域名解析至自建解锁节点，该节点基于 TLS SNI 进行流量透传并以自有 IP 出网，全程不解密传输内容。 线路是去程 CN2、回程联通的 BGP，延迟大概 36ms 最近也在搞活动： 活动入口 #野草云 #香港","keep":false,"score":3,"tags":["付费","广告"],"why":"224元付费服务器的技术原理文，活动入口无具体优惠力度，不能白嫖","at":1797917378221}
+{"key":"baipiaotg:81970","sourceId":"baipiaotg","id":"81970","title":"发现一个免费域名！无需实名注册top等顶级域名","keep":false,"score":0,"tags":[],"why":"正文仅一个论坛外链，无领取步骤，无法确认","at":1797918339628}
+{"key":"baipiaotg:81972","sourceId":"baipiaotg","id":"81972","title":"【快讯】Panstar圣诞抽奖活动开启，积分免费抽奖","keep":false,"score":0,"tags":[],"why":"需充值或持机才有积分，评论称没诚意","at":1797918339628}
