@@ -71,3 +71,6 @@
 {"key":"baipiaotg:81965","sourceId":"baipiaotg","id":"81965","title":"抽一台evoxt的小鸡","keep":true,"score":8,"tags":["抽奖","VPS"],"why":"evoxt小鸡抽奖，附参与链接，点开即可报名","at":1797913536149}
 {"key":"baipiaotg:81966","sourceId":"baipiaotg","id":"81966","title":"App Store 充值优惠又来了，赠送 10%，约 91 折。","keep":false,"score":7,"tags":["优惠","AppStore"],"why":"有10%充值优惠，但没有说明领取渠道和截止时间，所以读者无法执行","at":1797914500884}
 {"key":"baipiaotg:81967","sourceId":"baipiaotg","id":"81967","title":"黄龙岛旅游送1年阿里办公会员","keep":false,"score":4,"tags":["门槛","会员"],"why":"需要先花钱去旅游才送会员，不算白嫖，也没有领取路径","at":1797914500884}
+{"key":"baipiaotg:81968","sourceId":"baipiaotg","id":"81968","title":"muse送66个未填码号","keep":false,"score":5,"tags":["赠送","门槛"],"why":"送的是未填邀请码账号，需白银等级蹲点抢，无评论验证，价值不明","at":1797917378221}
+{"key":"baipiaotg:81969","sourceId":"baipiaotg","id":"81969","title":"Apple送钱了","keep":false,"score":7,"tags":["优惠","充值"],"why":"App Store 充值送10%约91折，但没写领取路径和截止时间","at":1797917378221}
+{"key":"wzxylh:695","sourceId":"wzxylh","id":"695","title":"发现野草云香港服务器可以解锁 AI，挺有意思的，就买了一台 224 块的服务器，弄清楚了原理。 野草云通过自有 DNS 将 AI 服务域名解析至自建解锁节点，该节点基于 TLS SNI 进行流量透传并以自有 IP 出网，全程不解密传输内容。 线路是去程 CN2、回程联通的 BGP，延迟大概 36ms 最近也在搞活动： 活动入口 #野草云 #香港","keep":false,"score":3,"tags":["付费","广告"],"why":"224元付费服务器的技术原理文，活动入口无具体优惠力度，不能白嫖","at":1797917378221}
