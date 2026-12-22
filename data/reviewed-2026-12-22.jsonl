@@ -24,3 +24,6 @@
 {"key":"1a2x:2635","sourceId":"1a2x","id":"2635","title":"🛡️ Pi-hole 2026.12.0 紧急更新：一次修 21 个漏洞，家里跑 DNS 的别拖","keep":false,"score":1,"tags":["技术","安全更新"],"why":"这是安全补丁公告，与省钱无关","at":1797898172687}
 {"key":"1a2x:2640","sourceId":"1a2x","id":"2640","title":"NBAPI公益站送$10，只有一个deepseek-flash（需LINUX DO登录，待核实）","keep":true,"score":8,"tags":["白嫖","API额度"],"why":"L站新用户登录可领$10 API额度，需L站账号且待核实","at":1797899128211}
 {"key":"1a2x:2639","sourceId":"1a2x","id":"2639","title":"中国广电岁末回馈送50G流量，湖北等15地可领，到12-31","keep":true,"score":8,"tags":["白嫖","流量"],"why":"15地广电用户可免费领50G流量，需19元以上套餐","at":1797899128211}
+{"key":"baipiaotg:81917","sourceId":"baipiaotg","id":"81917","title":"【羊毛】能过infini地址的生成器","keep":false,"score":0,"tags":["违规"],"why":"伪造地址证明绕过KYC，有风险且非白嫖资源","at":1797900087571}
+{"key":"baipiaotg:81918","sourceId":"baipiaotg","id":"81918","title":"【 #AFF 】Simular Box 免费云电脑：4 vCPU / 7.7GB / 40GB Ubuntu，给 AI Agent 用","keep":false,"score":0,"tags":["AFF","拉人头"],"why":"邀请返利链接，免费额度不确定，动机不纯","at":1797900087571}
+{"key":"1a2x:2642","sourceId":"1a2x","id":"2642","title":"🎁 周二免费领：Epic 神秘第 6 款《我在地府打麻将》免费 24 小时 + Unrailed! 上架 + Prime 八款在领","keep":true,"score":9,"tags":["白嫖","免费游戏"],"why":"Epic限时24小时免费领，Prime多款可领，时间明确","at":1797900087571}
