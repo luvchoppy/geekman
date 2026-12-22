@@ -144,3 +144,5 @@
 {"key":"baipiaotg:82032","sourceId":"baipiaotg","id":"82032","title":"saily送了20美元","keep":false,"score":4,"tags":[],"why":"仅标题加外链，没说怎么领、门槛和有效期","at":1797941501373}
 {"key":"baipiaotg:82033","sourceId":"baipiaotg","id":"82033","title":"X免费一个月的vps","keep":false,"score":4,"tags":[],"why":"只有标题和外链，缺具体领取步骤与有效期","at":1797941501373}
 {"key":"baipiaotg:82034","sourceId":"baipiaotg","id":"82034","title":"辣椒 HTTP 优惠放送｜新用户免费领","keep":false,"score":5,"tags":["广告"],"why":"代理商家推广文案，兑换码不完整且无验证","at":1797941501373}
+{"key":"baipiaotg:82036","sourceId":"baipiaotg","id":"82036","title":"关于 GPT 白嫖半个月这件事","keep":true,"score":6,"tags":["白嫖","GPT"],"why":"卡自动续费宽限期白嫖，但评论区提示有拉黑风险","at":1797942466396}
+{"key":"1a2x:2656","sourceId":"1a2x","id":"2656","title":"最后两次助力，必回！！！","keep":false,"score":0,"tags":["互助","拉人头"],"why":"助力码拉人头，非实质白嫖渠道","at":1797942466396}
