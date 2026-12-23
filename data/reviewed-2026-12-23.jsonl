@@ -129,3 +129,6 @@
 {"key":"1a2x:2692","sourceId":"1a2x","id":"2692","title":"分享一个公益 AI 站，注册送额度，绑 TG 再送 100","keep":false,"score":0,"tags":["广告","AFF"],"why":"带aff邀请码的推广，与第2条重复且动机不纯","at":1798017784842}
 {"key":"baipiaotg:82168","sourceId":"baipiaotg","id":"82168","title":"辣椒 HTTP 优惠放送｜新用户免费领","keep":false,"score":0,"tags":[],"why":"只有标题和链接，无领取步骤与有效期，属于标题党","at":1798018752631}
 {"key":"baipiaotg:82169","sourceId":"baipiaotg","id":"82169","title":"[qq.pw抽奖] 圣诞补货预告+购域名送一年VDS Intern 2","keep":false,"score":2,"tags":["广告"],"why":"买域名才送VDS，实为商家推广，并非白嫖","at":1798018752631}
+{"key":"baipiaotg:82170","sourceId":"baipiaotg","id":"82170","title":"entrim 绑卡送10刀","keep":false,"score":6,"tags":["送钱","绑卡"],"why":"绑卡送10刀但无领取步骤和期限，绑卡还有扣费风险","at":1798020653110}
+{"key":"baipiaotg:82171","sourceId":"baipiaotg","id":"82171","title":"Claude发双倍额度+免费重置卡了","keep":false,"score":5,"tags":["额度"],"why":"有双倍额度和重置卡，但无领取路径，像消息转发","at":1798020653110}
+{"key":"baipiaotg:82172","sourceId":"baipiaotg","id":"82172","title":"赠送2周 Grok bot","keep":false,"score":4,"tags":["赠送"],"why":"只提赠送2周Grok bot，无渠道无规则，无法验证","at":1798020653110}
