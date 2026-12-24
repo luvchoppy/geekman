@@ -224,3 +224,4 @@
 {"key":"baipiaotg:82438","sourceId":"baipiaotg","id":"82438","title":"Grok Bot免费试用","keep":false,"score":5,"tags":["试用"],"why":"只有链接标题，未写领取方式与有效期，无法判断","at":1798138414710}
 {"key":"baipiaotg:82439","sourceId":"baipiaotg","id":"82439","title":"【圣诞节福利，100个注册码】Magius生图公益站注册码抽奖","keep":false,"score":7,"tags":["抽奖","注册码"],"why":"送100个生图站注册码，但无领取路径与截止时间","at":1798138414710}
 {"key":"baipiaotg:82440","sourceId":"baipiaotg","id":"82440","title":"圣诞快乐 - 所有人都可免费使用 HTTP 代理","keep":false,"score":0,"tags":[],"why":"代理地址仅成员可见，无具体领取路径，无法验证","at":1798139373574}
+{"key":"baipiaotg:82441","sourceId":"baipiaotg","id":"82441","title":"OpenHands免费Teams（无免费额度）","keep":false,"score":0,"tags":[],"why":"标题已注明无免费额度，正文只有链接，没有可白嫖的内容","at":1798142295681}
