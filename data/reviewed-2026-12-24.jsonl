@@ -219,3 +219,4 @@
 {"key":"baipiaotg:82432","sourceId":"baipiaotg","id":"82432","title":"Grok 发邮箱送两周 bot","keep":false,"score":6,"tags":[],"why":"仅链接无步骤，需信用卡且自动续费，信息不全","at":1798132624129}
 {"key":"baipiaotg:82433","sourceId":"baipiaotg","id":"82433","title":"EPIC喜+1 | 假日特卖第9款免费领取《星之海：日落版》【仅24小时】【截止至12月26日0点】","keep":true,"score":9,"tags":["白嫖","游戏"],"why":"EPIC免费领取《星之海》，截止12月26日0点，有链接","at":1798132624129}
 {"key":"1a2x:2763","sourceId":"1a2x","id":"2763","title":"无限gpt-6.3-astra","keep":false,"score":0,"tags":["推广","邀请码"],"why":"邀请链接拉人头，无实际领取说明，按规则拉黑","at":1798134531851}
+{"key":"baipiaotg:82434","sourceId":"baipiaotg","id":"82434","title":"openai羊毛还有续集","keep":false,"score":5,"tags":["OpenAI","避坑"],"why":"需绑卡且评论称风控失败，另有自动续费","at":1798135517008}
