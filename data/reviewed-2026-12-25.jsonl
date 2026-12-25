@@ -100,3 +100,7 @@
 {"key":"baipiaotg:82520","sourceId":"baipiaotg","id":"82520","title":"谷歌云免费赠金","keep":false,"score":5,"tags":["免费额度"],"why":"只有一条链接，没写清领取路径和有效期，无法核实","at":1798184651514}
 {"key":"baipiaotg:82522","sourceId":"baipiaotg","id":"82522","title":"看看你们的GPT有免费优惠吗","keep":false,"score":2,"tags":["提问"],"why":"求助帖，只有模糊说法，没有可执行的领取步骤","at":1798184651514}
 {"key":"1a2x:2791","sourceId":"1a2x","id":"2791","title":"keyruo复活，进群签到领额度","keep":false,"score":4,"tags":["签到"],"why":"正文只有图片，要求进群签到，没有具体渠道，实际是在拉人进群","at":1798184651514}
+{"key":"baipiaotg:82523","sourceId":"baipiaotg","id":"82523","title":"Grok Bot还有便宜的羊毛么","keep":false,"score":2,"tags":[],"why":"求推荐便宜渠道，无具体领取路径","at":1798185624595}
+{"key":"baipiaotg:82524","sourceId":"baipiaotg","id":"82524","title":"免费获得格鲁吉亚 eSIM，激活每月 0.25 元号码保留计划的教程。","keep":true,"score":8,"tags":["白嫖","eSIM"],"why":"免费领格鲁吉亚eSIM，含教程链接，需护照验证","at":1798185624595}
+{"key":"baipiaotg:82525","sourceId":"baipiaotg","id":"82525","title":"免费获得格鲁吉亚 eSIM，激活每月 0.25 元号码保留计划的教程。","keep":true,"score":8,"tags":["白嫖","eSIM"],"why":"免费eSIM含完整步骤，可收OpenAI短信，需充值2.5元","at":1798185624595}
+{"key":"1a2x:2792","sourceId":"1a2x","id":"2792","title":"免费获得格鲁吉亚 eSIM，激活每月 0.25 元号码保留计划的教程。","keep":true,"score":8,"tags":["白嫖","eSIM"],"why":"免费eSIM步骤清晰，可收OpenAI短信，需护照验证","at":1798185624595}
