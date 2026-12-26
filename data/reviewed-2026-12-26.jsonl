@@ -70,3 +70,4 @@
 {"key":"baipiaotg:82648","sourceId":"baipiaotg","id":"82648","title":"grok bot 羊毛邀请","keep":false,"score":0,"tags":["邀请","广告"],"why":"拉人头邀请，没有明确优惠可领","at":1798267083965}
 {"key":"baipiaotg:82649","sourceId":"baipiaotg","id":"82649","title":"Grok 免费试用 14 天","keep":false,"score":5,"tags":["试用"],"why":"只说 Grok 试用 14 天，没有领取路径和门槛说明","at":1798267083965}
 {"key":"baipiaotg:82650","sourceId":"baipiaotg","id":"82650","title":"送一个chatGPT TEAM 一个月","keep":false,"score":4,"tags":["赠送"],"why":"仅送一个账号且无领取路径，更像账号转让","at":1798268992212}
+{"key":"baipiaotg:82651","sourceId":"baipiaotg","id":"82651","title":"Google 免费提供 6 个月 Antigravity Ultra 科研渠道 留档","keep":false,"score":5,"tags":["免费","AI额度"],"why":"申请门槛限科研人员，评论区称名额已满需候补","at":1798269938075}
