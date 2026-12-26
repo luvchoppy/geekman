@@ -112,3 +112,5 @@
 {"key":"1a2x:2839","sourceId":"1a2x","id":"2839","title":"🤖腾讯Hy4.1 flash开源权重：220B总参只激活12B，API输入0.5元/百万token，但INT4也要215GB","keep":false,"score":0,"tags":[],"why":"开源模型新闻，无免费领取路径","at":1798301668181}
 {"key":"1a2x:2838","sourceId":"1a2x","id":"2838","title":"💊129万一支的抗癌针进医保了：谈到28.86万，自付有望10万以内，1月1日起执行","keep":false,"score":0,"tags":[],"why":"医保政策新闻，非可执行白嫖信息","at":1798301668181}
 {"key":"baipiaotg:82695","sourceId":"baipiaotg","id":"82695","title":"【EUK抽奖】一等奖1T大盘鸡交作业，商家这波是真送","keep":false,"score":4,"tags":[],"why":"仅晒抽奖中奖和跑分，无领取入口，抽奖已结束，评论还疑AI味","at":1798302603878}
+{"key":"baipiaotg:82696","sourceId":"baipiaotg","id":"82696","title":"抽奖一个压箱底的谷歌gmail邮箱 2005年","keep":true,"score":8,"tags":["抽奖","赠送"],"why":"评论参与抽老gmail邮箱，有开奖链接","at":1798303579598}
+{"key":"1a2x:2843","sourceId":"1a2x","id":"2843","title":"目前bot域名可以托管cf或者腾讯dns了吗","keep":false,"score":0,"tags":[],"why":"纯技术提问，与白嫖省钱无关","at":1798303579598}
