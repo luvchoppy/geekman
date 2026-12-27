@@ -132,3 +132,4 @@
 {"key":"baipiaotg:82795","sourceId":"baipiaotg","id":"82795","title":"境外短信及来电陆续关闭，附免费恢复教程 留档","keep":false,"score":4,"tags":["教程","通信"],"why":"免费恢复境外短信来电，不属于领取或省钱，评论区也没有人验证","at":1798384011322}
 {"key":"baipiaotg:82797","sourceId":"baipiaotg","id":"82797","title":"抽 懒猫云 日本 JP-Premium Nano 明天22点开奖","keep":true,"score":8,"tags":["抽奖","VPS"],"why":"抽出懒猫云日本VPS，push费由发布者出，开奖时间和链接都明确","at":1798384011322}
 {"key":"zrj96:39663","sourceId":"zrj96","id":"39663","title":"YunYoo云悠 三周年活动 via MeowVPS","keep":false,"score":4,"tags":["活动"],"why":"只有标题，没写清优惠力度和领取方式，无法判断能否省钱","at":1798384011322}
+{"key":"wzxylh:707","sourceId":"wzxylh","id":"707","title":"Agentastic 免费用 Particle-1，Windows 也能安装 Agentastic 提供免费的 Particle-1 模型，官方标注无每日请求次数限制，不需要绑定信用卡，也不用购买 API Key。 Windows 安装教程： 1.先在 Windows 安装 WSL，推荐使用 Ubuntu 或 Kali Linux。 2.打开 Linux 终端，执行官方安装命令： curl -fs","keep":true,"score":9,"tags":["白嫖","免费API"],"why":"免费使用 Particle-1 模型，步骤明确无需信用卡","at":1798384951820}
