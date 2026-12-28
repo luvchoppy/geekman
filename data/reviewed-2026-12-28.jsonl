@@ -92,3 +92,6 @@
 {"key":"baipiaotg:82867","sourceId":"baipiaotg","id":"82867","title":"claude 订阅送的 API","keep":false,"score":3,"tags":["提问"],"why":"询问API用法，无优惠信息","at":1798434180489}
 {"key":"baipiaotg:82868","sourceId":"baipiaotg","id":"82868","title":"抽奖瑞典isp一周无限流量，30分钟后开奖","keep":false,"score":4,"tags":["抽奖"],"why":"正文只有开奖链接，无参与方式与验证","at":1798434180489}
 {"key":"1a2x:2909","sourceId":"1a2x","id":"2909","title":"有什么免费的API的吗。量大的agent调用","keep":false,"score":0,"tags":["求推荐"],"why":"纯提问求免费API，无可用线索","at":1798434180489}
+{"key":"baipiaotg:82869","sourceId":"baipiaotg","id":"82869","title":"【RelayRouter】福利来袭 | 限时免费用 GPT-6 Luna、GPT-4o、deepseek-v4.1-flash、gemini-3.5-flash-lite！Agent 客户端装上直接用，兑换码白送，留ID送最高价值人民币 50 元","keep":false,"score":2,"tags":["推广","中转站"],"why":"中转站拉人头推广，没有领取步骤，跑路风险高","at":1798435153850}
+{"key":"baipiaotg:82870","sourceId":"baipiaotg","id":"82870","title":"Perplexity 付费订阅用户可限时免费使用 DeepSeek V4.1 Flash 和 Amazon Ergo 1.0 编程","keep":false,"score":3,"tags":["付费福利"],"why":"需先付费订阅才能用，不算白嫖","at":1798435153850}
+{"key":"1a2x:2910","sourceId":"1a2x","id":"2910","title":"2026年底免费二级域名还能用哪几家？我对比了下能挂CF的","keep":true,"score":8,"tags":["白嫖","域名"],"why":"免费二级域名可挂 CF，免费 3 个，续期规则清楚","at":1798435153850}
