@@ -120,3 +120,7 @@
 {"key":"baipiaotg:83062","sourceId":"baipiaotg","id":"83062","title":"钉钉年度报告有抽奖入口了，霸王茶姬喝起来","keep":false,"score":0,"tags":[],"why":"抽奖入口模糊，无中奖率与实测反馈","at":1798533710870}
 {"key":"baipiaotg:83064","sourceId":"baipiaotg","id":"83064","title":"中国电信羊毛，免费话费。2个0.66起","keep":true,"score":8,"tags":["白嫖","话费","羊毛"],"why":"电信App口令兑换可领话费，已到账","at":1798533710870}
 {"key":"baipiaotg:83065","sourceId":"baipiaotg","id":"83065","title":"gpt plus还可以免费领一个月吗","keep":false,"score":0,"tags":["提问","ChatGPT"],"why":"这只是一条提问，且需要外卡才能领，领取步骤和效果都没有验证","at":1798534668849}
+{"key":"baipiaotg:83067","sourceId":"baipiaotg","id":"83067","title":"中国电信-积分清零抽话费活动（中了20元话费）","keep":true,"score":7,"tags":["抽奖","话费"],"why":"电信积分抽话费，有链接但未验证是否可领","at":1798536611895}
+{"key":"baipiaotg:83068","sourceId":"baipiaotg","id":"83068","title":"【抽奖】美国+1 TG ✈️ × 10","keep":false,"score":2,"tags":["广告","账号批发"],"why":"账号批发广告，抽奖是引流噱头","at":1798536611895}
+{"key":"zrj96:39696","sourceId":"zrj96","id":"39696","title":"SJC Special Plan micro 套餐价格变动通知 由于计算成本上涨，我们对此套餐价格进行了更新。同时补充库存并重新上架。 新的价格为 649CNY/yr 我们同时准备了限量促销代码 TJH7CRW52V 使用后循环优惠50CNY，折后 599CNY/yr 订购地址","keep":true,"score":7,"tags":["优惠","VPS"],"why":"有优惠码立减50元，但年付599元不算真便宜","at":1798536611895}
+{"key":"zrj96:39697","sourceId":"zrj96","id":"39697","title":"这两点比较热门的 RouterPlus Pass 订阅，5 美元获得 125 美元 DeepSeek V4.1 Flash 用量。订阅试了下，速率在 250toks 左右。 125 美元是按照 DeepSeek 高峰价格来算的，RouterPlus 没有低峰价格，但这也能接受。 唯一问题是并发，每分钟 6M，长上下文、子智能体并行很容易触发限制，于是经常碰到 429，这导致使用体验大幅度下滑。 各","keep":true,"score":8,"tags":["优惠","API"],"why":"5美元换125美元额度，但并发常429需注意","at":1798536611895}
