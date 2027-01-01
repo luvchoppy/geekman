@@ -110,3 +110,6 @@
 {"key":"baipiaotg:83531","sourceId":"baipiaotg","id":"83531","title":"为什么grok 突然送了第三方额度，可以用5.6","keep":false,"score":4,"tags":[],"why":"只说送了额度，没领取路径和有效期，无法执行","at":1798802349879}
 {"key":"baipiaotg:83532","sourceId":"baipiaotg","id":"83532","title":"新年快乐，每人一句祝福的话，送鸡腿 🍗","keep":false,"score":2,"tags":[],"why":"盖楼送论坛鸡腿，属灌水闲聊，无实际白嫖价值","at":1798802349879}
 {"key":"baipiaotg:83533","sourceId":"baipiaotg","id":"83533","title":"重抽 抽2个自建emby媒体库账号，硬盘服","keep":false,"score":4,"tags":[],"why":"仅抽2个账号，中奖率低且无领取说明与反馈","at":1798802349879}
+{"key":"baipiaotg:83534","sourceId":"baipiaotg","id":"83534","title":"[慢讯] RelayX 社区版授权 免费领","keep":true,"score":8,"tags":["白嫖","授权"],"why":"私聊机器人发命令即可免费领社区版授权，评论区没人验证","at":1798803302924}
+{"key":"baipiaotg:83535","sourceId":"baipiaotg","id":"83535","title":"抽奖 随机国家TG号五个 评论区任意回复参与抽奖","keep":false,"score":0,"tags":[],"why":"卖号广告夹带抽奖，只有5个名额，中奖率很低","at":1798803302924}
+{"key":"baipiaotg:83536","sourceId":"baipiaotg","id":"83536","title":"元旦快乐，网易云免费","keep":true,"score":8,"tags":["白嫖","会员"],"why":"网易云黑胶1月会员卡，链接口令可领，没有已领到反馈","at":1798803302924}
