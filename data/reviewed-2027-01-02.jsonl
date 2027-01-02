@@ -68,3 +68,7 @@
 {"key":"baipiaotg:83607","sourceId":"baipiaotg","id":"83607","title":"有免费节点连接，有需要的留言","keep":false,"score":1,"tags":[],"why":"无节点信息或领取路径，仅诱导留言，领不到","at":1798865970322}
 {"key":"baipiaotg:83609","sourceId":"baipiaotg","id":"83609","title":"grokbot2周免费试用","keep":false,"score":2,"tags":["邀请码","试用"],"why":"个人邀请码拉人头，无领取路径说明，动机不纯","at":1798866952339}
 {"key":"baipiaotg:83610","sourceId":"baipiaotg","id":"83610","title":"【10英镑羊毛】NALA 汇款羊毛：首笔汇 £50 返 £10，免手续费","keep":true,"score":8,"tags":["羊毛","返现"],"why":"首笔汇£50返£10且免手续费，路径明确但无评论验证","at":1798866952339}
+{"key":"baipiaotg:83611","sourceId":"baipiaotg","id":"83611","title":"Infini免费开卡教程","keep":false,"score":4,"tags":["标题党"],"why":"正文只有链接，无开卡步骤与领取路径","at":1798868240067}
+{"key":"baipiaotg:83612","sourceId":"baipiaotg","id":"83612","title":"送的越狠,用的越怕.哈哈哈","keep":false,"score":1,"tags":["闲聊"],"why":"纯吐槽闲聊，无任何白嫖或省钱信息","at":1798868240067}
+{"key":"baipiaotg:83613","sourceId":"baipiaotg","id":"83613","title":"免费档 $0，不用绑信用卡，3 台免费 linux 云电脑","keep":false,"score":7,"tags":["免费","云电脑"],"why":"称免费3台云电脑，但没写注册路径和有效期","at":1798868240067}
+{"key":"1a2x:3186","sourceId":"1a2x","id":"3186","title":"ZCode跨年送1亿GLM-5.4 Token：只到1月4日9点，领完记得切Start Plan","keep":true,"score":8,"tags":["白嫖","Token","避坑"],"why":"送1亿Token，含领取方式与切Start Plan避坑","at":1798868240067}
